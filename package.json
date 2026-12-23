@@ -16,7 +16,7 @@
     "@angular/core": "^22.2.0",
     "@angular/forms": "^22.2.0",
     "@angular/platform-browser": "^22.2.0",
-    "@angular/router": "^22.2.0",
+    "@angular/router": "^22.3.4",
     "@tiptap/core": "^3.35.0",
     "@tiptap/extension-image": "^3.35.0",
     "@tiptap/extension-table": "^3.35.0",
