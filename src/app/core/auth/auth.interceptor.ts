@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
 
-const ROTAS_PUBLICAS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout'];
+const ROTAS_PUBLICAS = ['/api/auth/login', '/api/auth/refresh', '/api/auth/logout', '/api/publico/', '/api/portal/'];
 
 function comToken(req: HttpRequest<unknown>, token: string | null): HttpRequest<unknown> {
   return token ? req.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : req;

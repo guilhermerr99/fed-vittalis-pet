@@ -63,7 +63,7 @@ export function emailValido(texto: string | null | undefined): boolean {
 
 /** "cao" → "Cão"; o servidor guarda a espécie como código sem acento. */
 export function rotuloDaEspecie(codigo: string): string {
-  const conhecidos: Record<string, string> = { cao: 'Cão', gato: 'Gato' };
+  const conhecidos: Record<string, string> = { cao: 'Cão', gato: 'Gato', reptil: 'Réptil' };
   return conhecidos[codigo] ?? codigo.charAt(0).toUpperCase() + codigo.slice(1);
 }
 

@@ -1,23 +1,25 @@
 <header class="ph">
   <div>
     <h1>Auditoria</h1>
-    <p>Quem fez o quê e quando. O registro só aceita inclusão: nada é alterado nem apagado.</p>
+    <p>Histórico de ações do sistema. Os acessos (quem abriu a ficha de um tutor) ficam no filtro.</p>
   </div>
   <form [formGroup]="filtro" class="field" (change)="filtrar()" style="min-width: 240px">
-    <label for="acao">Ação</label>
+    <label for="acao">Mostrar</label>
     <select id="acao" class="inp" formControlName="acao">
-      <option value="">Todas</option>
-      @for (a of acoes; track a[0]) {
-        <option [value]="a[0]">{{ a[1] }}</option>
-      }
+      <option value="acoes">Só ações</option>
+      <option value="acessos">Acessos a dados</option>
+      <option value="tudo">Tudo</option>
+      <optgroup label="Uma ação">
+        @for (a of acoes; track a[0]) {
+          <option [value]="a[0]">{{ a[1] }}</option>
+        }
+      </optgroup>
     </select>
   </form>
 </header>
 
 <div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
 
   <div class="tbl">
     <table>
@@ -36,9 +38,18 @@
             <td class="num">{{ r.quando | date: 'dd/MM/yyyy HH:mm:ss' }}</td>
             <td>{{ rotulo(r.acao) }}</td>
             <td>
-              {{ r.autorEmail ?? '—' }}
-              @if (r.autorPerfil) {
-                <span class="chip">{{ perfil(r.autorPerfil) }}</span>
+              @if (r.autorEmail) {
+                <span class="autor" [title]="r.autorEmail">
+                  <app-foto-do-usuario [usuarioId]="r.autorId" [nome]="autor(r)" />
+                  <span class="quem">
+                    <b>{{ autor(r) }}</b>
+                    @if (perfilDe(r) && autor(r) !== 'Sistema') {
+                      <small>{{ perfilDe(r) }}</small>
+                    }
+                  </span>
+                </span>
+              } @else {
+                —
               }
             </td>
             <td class="num">{{ origem(r.ip) }}</td>
@@ -80,11 +91,17 @@
         <dl class="dlg">
           <div class="dlr">
             <dt>Autor</dt>
-            <dd>{{ r.autorEmail ?? 'Sistema' }}</dd>
+            <dd>{{ autor(r) }}</dd>
           </div>
+          @if (r.autorEmail && autor(r) !== r.autorEmail && autor(r) !== 'Sistema' && !tutorDaAcao(r)) {
+            <div class="dlr">
+              <dt>E-mail</dt>
+              <dd>{{ r.autorEmail }}</dd>
+            </div>
+          }
           <div class="dlr">
             <dt>Perfil</dt>
-            <dd>{{ perfil(r.autorPerfil) || '—' }}</dd>
+            <dd>{{ perfilDe(r) || '—' }}</dd>
           </div>
           <div class="dlr">
             <dt>Origem</dt>
@@ -130,7 +147,7 @@
       }
 
       @if (!detalhe().dados.length && !detalhe().mudancas.length) {
-        <p class="muted">Este registro não tem detalhes adicionais: a ação em si é a informação.</p>
+        <p class="muted">Sem detalhes adicionais.</p>
       }
 
       <div class="row" style="justify-content: flex-end">

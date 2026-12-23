@@ -1,0 +1,419 @@
+/* Os cartões com mais desenho: a carteirinha, o resumo escuro, os pets, e as linhas de ação. */
+.pets {
+  display: flex;
+  gap: var(--e2);
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Espaço para o contorno de foco não ser cortado pela rolagem. */
+  padding: 3px;
+  margin: -3px;
+
+  button {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex: none;
+    min-height: 46px;
+    padding: 0 18px 0 6px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+    color: var(--ink-2);
+    font-weight: 700;
+    transition:
+      background var(--medio) var(--ease),
+      color var(--medio) var(--ease);
+
+    &::before {
+      content: attr(data-inicial) / '';
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      color: var(--brand-2);
+      font-size: 14px;
+    }
+  }
+
+  button[aria-pressed='true'] {
+    background: var(--noite);
+    box-shadow: none;
+    color: #fff;
+
+    &::before {
+      background: var(--ouro-claro);
+      color: var(--noite);
+    }
+  }
+}
+
+.carteirinha,
+.resumo {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  border-radius: 26px;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6c97d' stroke-opacity='.11' stroke-width='.45'%3E%3Cpath d='M12 12.5c-2.6 0-5 2.2-5 4.6 0 1.6 1.2 2.4 2.6 2.4.9 0 1.5-.4 2.4-.4s1.5.4 2.4.4c1.4 0 2.6-.8 2.6-2.4 0-2.4-2.4-4.6-5-4.6z M5 10.5a1.6 2.1 0 1 0 3.2 0 1.6 2.1 0 1 0-3.2 0 M9 6.5a1.6 2.1 0 1 0 3.2 0 1.6 2.1 0 1 0-3.2 0 M13 6.5a1.6 2.1 0 1 0 3.2 0 1.6 2.1 0 1 0-3.2 0 M16.8 10.5a1.6 2.1 0 1 0 3.2 0 1.6 2.1 0 1 0-3.2 0'/%3E%3C/svg%3E")
+      right -46px top 14px / 230px no-repeat,
+    radial-gradient(130% 100% at 0% 0%, #27435e, transparent 68%),
+    var(--noite);
+  color: #fff;
+  box-shadow:
+    inset 0 0 0 1px rgb(230 201 125 / 0.28),
+    0 18px 34px -16px rgb(17 28 41 / 0.6);
+
+  h2 {
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+
+  .alto {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--e3);
+  }
+
+  .selo {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: var(--ouro-claro);
+    color: #3d2d03;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: right;
+  }
+}
+
+.resumo {
+  gap: 6px;
+  padding: 22px;
+
+  h2 {
+    font-size: 19px;
+  }
+
+  p {
+    color: var(--na-noite);
+  }
+
+  .rotulo {
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .preco {
+    margin-top: 10px;
+  }
+
+  .preco.so {
+    margin-top: 0;
+  }
+
+  .preco b {
+    color: #fff;
+    font-size: 36px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  .vigencia {
+    font-size: 14px;
+  }
+
+  .ouro {
+    margin-top: 12px;
+    min-height: 50px;
+    background: var(--ouro-claro);
+    color: var(--noite);
+    border-radius: var(--r-md);
+  }
+}
+
+.carteirinha {
+  gap: 20px;
+  padding: 20px;
+  animation: chega 520ms var(--ease) backwards;
+
+  .marca {
+    color: var(--ouro-claro);
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.01em;
+  }
+
+  .bicho {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    h2 {
+      font-size: 30px;
+      line-height: 1.05;
+    }
+
+    span {
+      color: var(--na-noite);
+      font-size: 14px;
+    }
+  }
+
+  .bicho .avatar {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 76px;
+    height: 76px;
+    border-radius: 50%;
+    background: linear-gradient(150deg, #fff, #e9eef5);
+    box-shadow:
+      0 0 0 3px var(--noite),
+      0 0 0 5px var(--ouro);
+    color: var(--noite);
+    font-size: 28px;
+    font-weight: 800;
+  }
+
+  /* Os dados à esquerda e o código à direita: o cartão não fica com espaço vazio embaixo. */
+  .corpo {
+    flex: 1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+  }
+
+  dl {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+  }
+
+  dt {
+    font-size: 12px;
+    color: var(--na-noite);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 700;
+    color: #fff;
+    overflow-wrap: anywhere;
+  }
+
+  .situacao.ativo {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+
+    &::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+  }
+
+  .microchip {
+    font-size: 15px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Só o código, num quadro branco; o ícone no canto diz que toca para ampliar. */
+  .qr {
+    position: relative;
+    display: block;
+    padding: 9px;
+    border: 0;
+    border-radius: 20px;
+    background: #fff;
+    cursor: pointer;
+    transition: transform var(--rapido) var(--ease);
+
+    &:active {
+      transform: scale(0.97);
+    }
+
+    img {
+      display: block;
+      width: 112px;
+      height: 112px;
+      border-radius: 8px;
+      image-rendering: pixelated;
+    }
+
+    i {
+      position: absolute;
+      right: -7px;
+      bottom: -7px;
+      display: grid;
+      place-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--ouro-claro);
+      box-shadow: 0 0 0 3px var(--noite);
+      color: var(--noite);
+    }
+  }
+}
+
+@media (max-width: 340px) {
+  .carteirinha .corpo {
+    grid-template-columns: 1fr;
+    justify-items: center;
+  }
+}
+
+@keyframes chega {
+  from {
+    opacity: 0.4;
+    transform: translateY(10px) scale(0.985);
+  }
+}
+
+.qr-grande {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(10 17 26 / 0.78);
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--e3);
+    width: 100%;
+    max-width: 340px;
+    padding: 22px;
+    border-radius: 28px;
+    background: #fff;
+  }
+
+  img {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+    image-rendering: pixelated;
+  }
+
+  b {
+    font-size: 22px;
+  }
+}
+
+.vence,
+.linha-acao {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  width: 100%;
+  min-height: 68px;
+  padding: 13px 16px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background var(--rapido);
+
+  &:hover {
+    background: var(--surface-2);
+    color: var(--ink);
+  }
+
+  > app-icone {
+    color: var(--ink-3);
+  }
+}
+
+.vence {
+  border-radius: 22px;
+  background: var(--surface);
+  box-shadow:
+    0 0 0 1px rgb(17 28 41 / 0.05),
+    0 6px 20px -8px rgb(17 28 41 / 0.12);
+
+  .quanto {
+    font-weight: 800;
+    font-size: 17px;
+    white-space: nowrap;
+  }
+}
+
+.bloco.acoes {
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+
+  .linha-acao + .linha-acao {
+    border-top: 1px solid var(--line);
+  }
+
+  .linha-acao:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .sair b {
+    color: var(--bad);
+  }
+}
+
+.dados {
+  gap: 0;
+  padding: 4px 18px;
+
+  > div {
+    padding: 13px 0;
+  }
+
+  > div + div {
+    border-top: 1px solid var(--line);
+  }
+
+  dt {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+}
+
+.nota {
+  padding: 0 var(--e5);
+  font-size: 13px;
+  color: var(--ink-3);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carteirinha {
+    animation: none;
+  }
+}

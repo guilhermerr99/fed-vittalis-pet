@@ -1,15 +1,18 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
-import { Observable, catchError, finalize, map, of, shareReplay, tap, throwError } from 'rxjs';
+import { Observable, catchError, defer, finalize, firstValueFrom, from, map, of, shareReplay, tap, throwError } from 'rxjs';
 import { INICIO_POR_PERFIL, Perfil, Sessao, Usuario } from './auth.models';
 
-const CHAVE_RENOVACAO = 'vittalis.renovacao';
+/** Marca (sem segredo nenhum) de que este navegador já abriu uma sessão: evita chamar a API à toa. */
+const MARCA_DE_SESSAO = 'vittalis.sessao';
+const TRAVA_DE_RENOVACAO = 'vittalis-renovacao';
 
 /**
- * Sessão do usuário da equipe. O token de acesso (curto) fica só em memória. O token de renovação fica no
- * sessionStorage: a página recarregada continua logada, mas fechar a aba encerra o acesso, o que convém a um
- * computador compartilhado entre consultórios.
+ * Sessão do usuário da equipe. O token de acesso (curto) fica só em memória. O token de renovação vive num
+ * cookie HttpOnly que o servidor define: o JavaScript da página nunca o enxerga, então um XSS não o rouba. O
+ * navegador o manda sozinho a /api/auth; fechar o navegador o apaga, o que convém a um computador compartilhado
+ * entre consultórios.
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
@@ -32,12 +35,12 @@ export class AuthService {
     return this.http.post<Sessao>('/api/auth/login', { email, senha }).pipe(tap((s) => this.guardar(s)));
   }
 
-  /** Tenta retomar a sessão ao abrir a página, usando o token de renovação guardado. */
+  /** Tenta retomar a sessão ao abrir a página, usando o cookie de renovação (o navegador o manda sozinho). */
   retomar(): Observable<boolean> {
     if (this.tokenAcesso) {
       return of(true);
     }
-    if (!this.lerRenovacao()) {
+    if (!this.temMarca()) {
       return of(false);
     }
     return this.renovar().pipe(
@@ -46,14 +49,13 @@ export class AuthService {
     );
   }
 
-  /** Troca o token de renovação por um novo par. Chamadas simultâneas compartilham a mesma requisição. */
+  /** Troca o cookie de renovação por um novo par. Chamadas simultâneas compartilham a mesma requisição. */
   renovar(): Observable<Sessao> {
-    const token = this.lerRenovacao();
-    if (!token) {
+    if (!this.temMarca()) {
       return throwError(() => new Error('sem sessão'));
     }
     if (!this.renovando$) {
-      this.renovando$ = this.http.post<Sessao>('/api/auth/refresh', { tokenRenovacao: token }).pipe(
+      this.renovando$ = this.chamarRenovacao().pipe(
         tap((s) => this.guardar(s)),
         catchError((erro) => {
           this.limpar();
@@ -67,16 +69,31 @@ export class AuthService {
   }
 
   sair(): void {
-    const token = this.lerRenovacao();
+    const tinhaSessao = this.temMarca();
     this.limpar();
-    if (token) {
-      this.http.post('/api/auth/logout', { tokenRenovacao: token }).subscribe({ error: () => undefined });
+    if (tinhaSessao) {
+      this.http.post('/api/auth/logout', null).subscribe({ error: () => undefined });
     }
     void this.router.navigateByUrl('/entrar');
   }
 
+  /** Muda o próprio nome. O menu e as telas passam a mostrar o nome novo na hora. */
+  alterarNome(nome: string): Observable<Usuario> {
+    return this.http.put<Usuario>('/api/auth/me/nome', { nome }).pipe(tap((u) => this._usuario.set(u)));
+  }
+
   alterarSenha(senhaAtual: string, novaSenha: string): Observable<void> {
     return this.http.put<void>('/api/auth/senha', { senhaAtual, novaSenha });
+  }
+
+  /** "Esqueci minha senha": o servidor responde igual exista ou não o e-mail. */
+  pedirRedefinicaoDeSenha(email: string): Observable<void> {
+    return this.http.post<void>('/api/auth/senha/esqueci', { email });
+  }
+
+  /** Define a senha nova com o token do link recebido por e-mail. */
+  redefinirSenha(token: string, novaSenha: string): Observable<void> {
+    return this.http.post<void>('/api/auth/senha/redefinir', { token, novaSenha });
   }
 
   /** Encerra a sessão local sem avisar o servidor (por exemplo, depois de trocar a senha). */
@@ -89,21 +106,34 @@ export class AuthService {
     return perfil ? INICIO_POR_PERFIL[perfil] : '/entrar';
   }
 
+  /**
+   * Cada renovação gira o cookie, e usar um cookie já girado derruba todas as sessões. Com duas abas abertas ao
+   * mesmo tempo, a trava do navegador faz uma esperar a outra e mandar o cookie já novo.
+   */
+  private chamarRenovacao(): Observable<Sessao> {
+    const renovar = () => this.http.post<Sessao>('/api/auth/refresh', null);
+    const trava = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+    return trava ? defer(() => from(trava.request(TRAVA_DE_RENOVACAO, () => firstValueFrom(renovar())))) : renovar();
+  }
+
   private guardar(s: Sessao): void {
     this.tokenAcesso = s.tokenAcesso;
     this._usuario.set(s.usuario);
     try {
-      sessionStorage.setItem(CHAVE_RENOVACAO, s.tokenRenovacao);
+      localStorage.setItem(MARCA_DE_SESSAO, '1');
     } catch {
       /* sem armazenamento: a sessão dura até recarregar a página */
     }
   }
 
-  private lerRenovacao(): string | null {
+  private temMarca(): boolean {
+    if (this.tokenAcesso) {
+      return true;
+    }
     try {
-      return sessionStorage.getItem(CHAVE_RENOVACAO);
+      return localStorage.getItem(MARCA_DE_SESSAO) === '1';
     } catch {
-      return null;
+      return false;
     }
   }
 
@@ -111,7 +141,7 @@ export class AuthService {
     this.tokenAcesso = null;
     this._usuario.set(null);
     try {
-      sessionStorage.removeItem(CHAVE_RENOVACAO);
+      localStorage.removeItem(MARCA_DE_SESSAO);
     } catch {
       /* ignora */
     }

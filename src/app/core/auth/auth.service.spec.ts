@@ -5,11 +5,14 @@ import { Router, provideRouter } from '@angular/router';
 import { AuthService } from './auth.service';
 import { sessaoDeTeste } from './testes';
 
+const MARCA = 'vittalis.sessao';
+
 describe('AuthService', () => {
   let auth: AuthService;
   let http: HttpTestingController;
 
   beforeEach(() => {
+    localStorage.clear();
     sessionStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
@@ -20,7 +23,7 @@ describe('AuthService', () => {
 
   afterEach(() => http.verify());
 
-  it('entrar guarda o usuário e o token, e o token de renovação fica na sessão do navegador', () => {
+  it('entrar guarda o usuário e o token de acesso em memória, sem nenhum token no armazenamento do navegador', () => {
     auth.entrar('a@b.com', 'senha').subscribe();
     const req = http.expectOne('/api/auth/login');
     expect(req.request.body).toEqual({ email: 'a@b.com', senha: 'senha' });
@@ -29,32 +32,37 @@ describe('AuthService', () => {
     expect(auth.autenticado()).toBe(true);
     expect(auth.perfil()).toBe('GESTAO');
     expect(auth.token()).toBe('acesso-1');
-    expect(sessionStorage.getItem('vittalis.renovacao')).toBe('renovacao-1');
     expect(auth.inicioDoPerfil()).toBe('/gestao');
+
+    // só uma marca sem segredo; nem o token de acesso nem o de renovação vão para o armazenamento
+    expect(localStorage.getItem(MARCA)).toBe('1');
+    const guardado = JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage });
+    expect(guardado).not.toContain('acesso-1');
+    expect(guardado).not.toContain('renovacao');
   });
 
-  it('retomar sem token de renovação não chama a API', () => {
+  it('retomar sem marca de sessão não chama a API', () => {
     let resultado: boolean | undefined;
     auth.retomar().subscribe((ok) => (resultado = ok));
     expect(resultado).toBe(false);
   });
 
-  it('retomar usa o token de renovação guardado e restaura a sessão', () => {
-    sessionStorage.setItem('vittalis.renovacao', 'renovacao-antigo');
+  it('retomar chama a renovação sem corpo (o cookie vai sozinho) e restaura a sessão', () => {
+    localStorage.setItem(MARCA, '1');
     let resultado: boolean | undefined;
     auth.retomar().subscribe((ok) => (resultado = ok));
 
     const req = http.expectOne('/api/auth/refresh');
-    expect(req.request.body).toEqual({ tokenRenovacao: 'renovacao-antigo' });
+    expect(req.request.body).toBeNull();
     req.flush(sessaoDeTeste('VETERINARIO', '2'));
 
     expect(resultado).toBe(true);
     expect(auth.token()).toBe('acesso-2');
-    expect(sessionStorage.getItem('vittalis.renovacao')).toBe('renovacao-2');
+    expect(auth.usuario()?.perfil).toBe('VETERINARIO');
   });
 
-  it('retomar com token de renovação recusado limpa tudo e devolve falso', () => {
-    sessionStorage.setItem('vittalis.renovacao', 'invalido');
+  it('retomar com a renovação recusada limpa tudo e devolve falso', () => {
+    localStorage.setItem(MARCA, '1');
     let resultado: boolean | undefined;
     auth.retomar().subscribe((ok) => (resultado = ok));
 
@@ -62,11 +70,11 @@ describe('AuthService', () => {
 
     expect(resultado).toBe(false);
     expect(auth.autenticado()).toBe(false);
-    expect(sessionStorage.getItem('vittalis.renovacao')).toBeNull();
+    expect(localStorage.getItem(MARCA)).toBeNull();
   });
 
   it('renovações simultâneas compartilham uma única chamada', () => {
-    sessionStorage.setItem('vittalis.renovacao', 'r');
+    localStorage.setItem(MARCA, '1');
     auth.renovar().subscribe();
     auth.renovar().subscribe();
 
@@ -84,9 +92,9 @@ describe('AuthService', () => {
     expect(navegar).toHaveBeenCalledWith('/entrar');
     expect(auth.autenticado()).toBe(false);
     expect(auth.token()).toBeNull();
-    expect(sessionStorage.getItem('vittalis.renovacao')).toBeNull();
+    expect(localStorage.getItem(MARCA)).toBeNull();
     const logout = http.expectOne('/api/auth/logout');
-    expect(logout.request.body).toEqual({ tokenRenovacao: 'renovacao-1' });
+    expect(logout.request.body).toBeNull();
     logout.flush(null);
   });
 });

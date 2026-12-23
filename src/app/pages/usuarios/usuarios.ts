@@ -5,11 +5,25 @@ import { NOMES_DOS_PERFIS, Perfil, Usuario } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
 import { mensagemDeErro } from '../login/login';
 import { UsuariosService } from './usuarios.service';
+import { Aviso } from '../../shared/aviso';
+import { FotoDoUsuario } from '../../shared/foto-do-usuario';
+import { Paginacao, paginar } from '../../shared/paginacao';
 
 @Component({
   selector: 'app-usuarios',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [ReactiveFormsModule, DatePipe, Aviso, FotoDoUsuario, Paginacao],
   templateUrl: './usuarios.html',
+  styles: `
+    .pessoa {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .pessoa app-foto-do-usuario {
+      --lado: 36px;
+      flex: none;
+    }
+  `,
 })
 export class Usuarios implements OnInit {
   private readonly api = inject(UsuariosService);
@@ -18,6 +32,7 @@ export class Usuarios implements OnInit {
 
   protected readonly nomes = NOMES_DOS_PERFIS;
   protected readonly usuarios = signal<Usuario[]>([]);
+  protected readonly lista = paginar(this.usuarios);
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);
   protected readonly aviso = signal<string | null>(null);
@@ -64,7 +79,7 @@ export class Usuarios implements OnInit {
     this.api.criar(this.form.getRawValue()).subscribe({
       next: (u) => {
         this.salvando.set(false);
-        this.aviso.set(`Usuário ${u.nome} cadastrado. Ele troca a senha provisória no primeiro acesso.`);
+        this.aviso.set(`Usuário ${u.nome} cadastrado.`);
         this.cancelar();
         this.carregar();
       },

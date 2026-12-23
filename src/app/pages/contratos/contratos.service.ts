@@ -131,6 +131,29 @@ export interface Cobranca {
 export interface Gateway {
   nome: string;
   simulacao: boolean;
+  /** O gateway cobra a mensalidade sozinho, todo mês, no cartão que o tutor cadastra pelo link. */
+  recorrente?: boolean;
+}
+
+export type SituacaoDaRecorrencia = 'AGUARDANDO_PAGADOR' | 'ATIVA' | 'PAUSADA' | 'CANCELADA';
+
+/** A cobrança recorrente no cartão do contrato e o último link enviado ao tutor. */
+export interface Recorrencia {
+  contratoId: string;
+  gateway: string;
+  situacao: SituacaoDaRecorrencia;
+  situacaoRotulo: string;
+  link?: string | null;
+  valorCentavos: number;
+  atualizadaEm: string;
+  mensagem?: MensagemAoTutor | null;
+}
+
+/** O que o gateway respondeu quando a equipe pediu para verificar o pagamento. */
+export interface VerificacaoDoPagamento {
+  recorrencia: Recorrencia;
+  /** Resultado da última cobrança que já teve um. */
+  pagamento: 'APROVADO' | 'RECUSADO' | 'NENHUM';
 }
 
 export type SituacaoDaAssinatura = 'ENVIADA' | 'ASSINADA' | 'RECUSADA' | 'CANCELADA';
@@ -189,7 +212,22 @@ export class ContratosService {
     return this.http.get<Gateway>('/api/cobrancas/gateway');
   }
 
-  simularCobranca(id: string, resultado: 'APROVADA' | 'RECUSADA', motivo: string): Observable<Cobranca> {
+  /** 204 (sem corpo) quando o contrato ainda não tem cobrança recorrente. */
+  recorrencia(contratoId: string): Observable<Recorrencia | null> {
+    return this.http.get<Recorrencia | null>('/api/cobrancas/recorrencia', { params: { contratoId } });
+  }
+
+  /** Gera o link para o tutor cadastrar o cartão e o envia pelo WhatsApp. Repetir reenvia o mesmo link. */
+  enviarLinkDePagamento(contratoId: string): Observable<Recorrencia> {
+    return this.http.post<Recorrencia>('/api/cobrancas/recorrencia/link', {}, { params: { contratoId } });
+  }
+
+  /** Pergunta ao gateway se já houve pagamento e registra a resposta. Para quando o aviso automático não chega. */
+  verificarPagamento(contratoId: string): Observable<VerificacaoDoPagamento> {
+    return this.http.post<VerificacaoDoPagamento>('/api/cobrancas/recorrencia/verificar', {}, { params: { contratoId } });
+  }
+
+  simularCobranca(id: string,resultado: 'APROVADA' | 'RECUSADA', motivo: string): Observable<Cobranca> {
     return this.http.post<Cobranca>(`/api/cobrancas/${id}/simular`, { resultado, motivo });
   }
 
@@ -198,7 +236,7 @@ export class ContratosService {
   }
 
   listar(filtro: { situacao: string; busca: string; pagina: number; tutorId?: string; tamanho?: number }): Observable<Pagina<Contrato>> {
-    let params = new HttpParams().set('pagina', filtro.pagina).set('tamanho', filtro.tamanho ?? 15);
+    let params = new HttpParams().set('pagina', filtro.pagina).set('tamanho', filtro.tamanho ?? 8);
     if (filtro.situacao) {
       params = params.set('situacao', filtro.situacao);
     }

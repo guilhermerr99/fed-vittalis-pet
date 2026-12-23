@@ -24,8 +24,11 @@
     "@tiptap/extension-text-style": "^3.35.0",
     "@tiptap/pm": "^3.35.0",
     "@tiptap/starter-kit": "^3.35.0",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "vanilla-calendar-pro": "^3.4.3"
   },
   "devDependencies": {
     "@angular/build": "^22.2.7",

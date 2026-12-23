@@ -9,6 +9,7 @@ export type EstadoDoProcedimento =
   | 'LIBERADO_POR_EXCECAO'
   | 'EM_CARENCIA'
   | 'LIMITE_ESGOTADO'
+  | 'INTERVALO_MINIMO'
   | 'CONTRATO_INATIVO'
   | 'NAO_COBERTO';
 
@@ -30,6 +31,7 @@ export function classeDoEstado(estado: string): string {
     case 'LIBERADO_POR_EXCECAO':
       return 'ok';
     case 'EM_CARENCIA':
+    case 'INTERVALO_MINIMO':
       return 'warn';
     case 'LIMITE_ESGOTADO':
     case 'CONTRATO_INATIVO':
@@ -89,6 +91,8 @@ export interface ProcedimentoDaFicha {
   usosNoPeriodo: number;
   coparticipacaoCentavos: number;
   liberacaoEm?: string | null;
+  intervaloMinimoDias?: number | null;
+  proximoUsoEm?: string | null;
   excecao?: { id: string; situacao: SituacaoDaExcecao; situacaoRotulo: string; data: string } | null;
 }
 
@@ -128,6 +132,37 @@ export interface Ficha {
   recentes: Atendimento[];
 }
 
+export interface Pix {
+  situacao: 'AGUARDANDO' | 'PAGO' | 'EXPIRADO';
+  situacaoRotulo: string;
+  valorCentavos: number;
+  copiaECola: string;
+  qrCodeBase64: string | null;
+  expiraEm: string;
+  pagoEm: string | null;
+  /** Só no gateway simulado: a tela oferece "simular pagamento". */
+  simulacao: boolean;
+  /** Situação do envio ao tutor; só vem na resposta de quem acabou de enviar. */
+  whatsapp: { situacao: 'SIMULADA' | 'ENVIADA' | 'FALHOU'; situacaoRotulo: string } | null;
+}
+
+export interface LinhaDoHistorico {
+  id: string;
+  data: string;
+  animalId: string;
+  animalNome?: string | null;
+  tutorId?: string | null;
+  tutorNome?: string | null;
+  procedimentoNome: string;
+  situacao: 'AUTORIZADO' | 'CONCLUIDO' | 'CANCELADO';
+  situacaoRotulo: string;
+  coparticipacaoCentavos: number;
+  coparticipacaoPendente: boolean;
+  porExcecao: boolean;
+  motivoDoCancelamento?: string | null;
+  responsavel?: string | null;
+}
+
 export interface Excecao {
   id: string;
   animalId: string;
@@ -153,6 +188,10 @@ export class AtendimentoService {
     return this.http.get<Ficha>(`/api/atendimentos/animal/${animalId}`);
   }
 
+  consultar(id: string): Observable<Atendimento> {
+    return this.http.get<Atendimento>(`/api/atendimentos/${id}`);
+  }
+
   autorizar(animalId: string, procedimentoId: string): Observable<Atendimento> {
     return this.http.post<Atendimento>('/api/atendimentos', { animalId, procedimentoId });
   }
@@ -170,12 +209,39 @@ export class AtendimentoService {
     return this.http.post<Atendimento>(`/api/atendimentos/${id}/simples-vet`, {});
   }
 
+  /** Como está o Pix do atendimento; nulo se nunca houve um. */
+  pix(id: string): Observable<Pix | null> {
+    return this.http.get<Pix | null>(`/api/atendimentos/${id}/pix`);
+  }
+
+  /** Gera o Pix (ou reaproveita o aberto) e envia ao WhatsApp do tutor. */
+  gerarPix(id: string): Observable<Pix> {
+    return this.http.post<Pix>(`/api/atendimentos/${id}/pix`, {});
+  }
+
+  simularPix(id: string): Observable<Pix> {
+    return this.http.post<Pix>(`/api/atendimentos/${id}/pix/simular`, {});
+  }
+
   quitarCoparticipacao(id: string): Observable<Atendimento> {
     return this.http.post<Atendimento>(`/api/atendimentos/${id}/coparticipacao/quitar`, {});
   }
 
+  historico(filtro: { busca: string; de: string; ate: string; situacao: string; coparticipacaoPendente: boolean; pagina: number }): Observable<Pagina<LinhaDoHistorico>> {
+    let params = new HttpParams().set('pagina', filtro.pagina).set('tamanho', 8);
+    for (const campo of ['busca', 'de', 'ate', 'situacao'] as const) {
+      if (filtro[campo]) {
+        params = params.set(campo, filtro[campo]);
+      }
+    }
+    if (filtro.coparticipacaoPendente) {
+      params = params.set('coparticipacaoPendente', true);
+    }
+    return this.http.get<Pagina<LinhaDoHistorico>>('/api/atendimentos/historico', { params });
+  }
+
   excecoes(filtro: { situacao: string; pagina: number }): Observable<Pagina<Excecao>> {
-    let params = new HttpParams().set('pagina', filtro.pagina).set('tamanho', 15);
+    let params = new HttpParams().set('pagina', filtro.pagina).set('tamanho', 8);
     if (filtro.situacao) {
       params = params.set('situacao', filtro.situacao);
     }

@@ -51,13 +51,211 @@
   }
 }
 
+/* Título da janela, com uma linha fina embaixo. */
+.modal-topo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-bottom: var(--e4);
+  border-bottom: 1px solid var(--line);
+}
+
+/* Valor a cobrar: o nome à esquerda, o número à direita, sem bloco colorido. */
+.modal-valor {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: var(--e4);
+  padding: 0 2px;
+
+  span {
+    font-weight: 600;
+  }
+
+  small {
+    grid-column: 1;
+    color: var(--ink-3);
+  }
+
+  b {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    font-family: var(--font-d);
+    font-size: 24px;
+    letter-spacing: -0.01em;
+  }
+}
+
+/* Escolhas numa lista só, com uma dica curta em cada. */
+.escolhas {
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-md);
+
+  .escolha {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--e3);
+    padding: 12px 14px;
+    cursor: pointer;
+    transition: background var(--rapido);
+
+    & + .escolha {
+      border-top: 1px solid var(--line);
+    }
+
+    &:hover {
+      background: var(--surface-2);
+    }
+
+    &:has(input:checked) {
+      background: var(--surface-2);
+    }
+
+    input {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      margin-top: 3px;
+      accent-color: var(--accent);
+    }
+
+    span {
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    b {
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+
+    small {
+      color: var(--ink-3);
+      font-size: 13px;
+    }
+  }
+}
+
+/* Situação em uma linha, com um ponto colorido: no lugar das faixas coloridas. */
+.modal-situacao {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  font-size: 14px;
+  color: var(--ink-2);
+
+  .ponto {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--line-2);
+  }
+
+  &.ok .ponto {
+    background: var(--ok);
+  }
+
+  &.info .ponto {
+    background: var(--accent);
+  }
+
+  &.erro .ponto {
+    background: var(--bad);
+  }
+}
+
+/* Aviso de situação dentro de um cartão: caixa suave com o texto e, abaixo, a ação em texto com seta. */
+.nota-situacao {
+  display: grid;
+  gap: var(--e2);
+  justify-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+
+  p {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+
+  b {
+    color: var(--ink);
+  }
+}
+
+.modal-qr {
+  align-self: center;
+  padding: var(--e2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+}
+
+/* Código do Pix numa caixa suave, com "Copiar código" na própria caixa. */
+.modal-codigo {
+  padding: 8px 12px 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+
+  .topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--e3);
+
+    label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-3);
+    }
+  }
+
+  textarea {
+    display: block;
+    width: 100%;
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: none;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+  }
+}
+
+.modal-nota {
+  font-size: 13px;
+}
+
+/* Rodapé da janela: linha fina e as ações na direita, "Voltar" em texto. */
+.modal-rodape {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--e2) var(--e5);
+  padding-top: var(--e4);
+  border-top: 1px solid var(--line);
+}
+
 .modal-destaque {
   display: flex;
   flex-direction: column;
   gap: 2px;
   padding: var(--e3) var(--e4);
+  border: 1px solid var(--line);
   border-radius: var(--r-md);
-  background: var(--warn-soft);
+  background: var(--surface-2);
   color: var(--warn);
 
   b {
@@ -66,8 +264,11 @@
   }
 
   small {
-    color: var(--warn);
-    opacity: 0.85;
+    color: var(--ink-2);
+  }
+
+  &.ok {
+    color: var(--ok);
   }
 }
 
@@ -201,6 +402,13 @@
 .lista-linhas {
   display: flex;
   flex-direction: column;
+  /* A lista rola por dentro: a busca fica sempre à vista. */
+  max-height: clamp(300px, calc(100dvh - 520px), 620px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
   transition: opacity var(--rapido);
 
   &.carregando {
@@ -208,30 +416,79 @@
   }
 
   .linha {
+    position: relative;
     display: flex;
+    flex: none;
     align-items: center;
-    gap: var(--e4);
-    padding: var(--e4) 0;
+    gap: var(--e3);
+    padding: 10px var(--e4);
     border-bottom: 1px solid var(--line);
 
     &:last-child {
       border-bottom: 0;
     }
 
+    &:hover,
+    &:focus-within {
+      background: var(--surface-2);
+    }
+
+    .pet-av {
+      width: 36px;
+      height: 36px;
+      font-size: 15px;
+    }
+
     .corpo {
       flex: 1;
       min-width: 0;
+      line-height: 1.35;
     }
 
     b {
       font-family: var(--font-d);
     }
 
+    .raca {
+      margin-left: 6px;
+      color: var(--ink-3);
+      font-size: 13px;
+    }
+
     small {
       display: block;
       color: var(--ink-3);
-      font-size: 14px;
+      font-size: 13.5px;
     }
+
+    /* A linha inteira é clicável: o botão se estica por cima dela. O botão não pode ser a referência de posição. */
+    .abrir {
+      position: static;
+
+      /* O botão comum sobe no hover e encolhe no clique; aqui isso encolheria a área clicável para ele mesmo. */
+      &:hover:not([disabled]),
+      &:active:not([disabled]) {
+        transform: none;
+      }
+
+      &::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        cursor: pointer;
+      }
+    }
+
+    &.inativa .corpo,
+    &.inativa .pet-av {
+      opacity: 0.55;
+    }
+  }
+
+  .mais {
+    flex: none;
+    align-self: center;
+    margin: var(--e2) 0;
   }
 }
 
@@ -338,7 +595,7 @@
     }
 
     &[aria-checked='true'] {
-      background: var(--brand-soft);
+      background: var(--surface-2);
     }
 
     .caixa {
@@ -388,19 +645,20 @@
     display: grid;
     place-items: center;
     flex: none;
-    width: 56px;
-    height: 56px;
-    border-radius: 18px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
   }
 
   h3 {
-    font-size: 24px;
-    font-weight: 800;
+    font-size: 22px;
+    font-weight: 700;
   }
 
   &.ok {
-    background: var(--ok-soft);
-    color: var(--ok);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok) 32%, var(--line));
+    color: var(--ink-2);
 
     .icone {
       background: var(--ok);
@@ -413,8 +671,9 @@
   }
 
   &.bad {
-    background: var(--bad-soft);
-    color: var(--bad);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 32%, var(--line));
+    color: var(--ink-2);
 
     .icone {
       background: var(--bad);
@@ -427,8 +686,9 @@
   }
 
   &.info {
-    background: var(--info-soft);
-    color: var(--info);
+    background: var(--surface);
+    box-shadow: inset 0 0 0 1px var(--line-2);
+    color: var(--ink-2);
 
     .icone {
       background: var(--info);
@@ -561,8 +821,8 @@
     }
 
     &.atual .marco {
-      background: var(--warn-soft);
-      border-color: var(--warn);
+      background: var(--surface);
+      border-color: var(--warn-ponto);
     }
 
     &.erro .marco {
@@ -585,6 +845,31 @@
       font-size: 14.5px;
     }
 
+    /* Linha fina sob a etapa, do começo do texto até o fim do botão. */
+    &.com-linha {
+      flex-wrap: wrap;
+      row-gap: 0;
+
+      .linha-it {
+        flex: 0 0 calc(100% - 16px - var(--e4));
+        height: 1px;
+        margin: var(--e2) 0 0 auto;
+        border: 0;
+        background: var(--line);
+      }
+    }
+
+    /* Botão compacto da etapa, na direita da linha e alinhado ao título. */
+    .acoes-it {
+      display: flex;
+      flex: none;
+      align-self: flex-end;
+      gap: var(--e2);
+      margin: 0 0 0 auto;
+
+      gap: var(--e4);
+    }
+
     .sublista {
       list-style: none;
       margin: 6px 0 0;
@@ -601,8 +886,82 @@
         font-size: 15px;
         color: var(--ink-2);
       }
+
+      /* Lista com ações na direita de cada linha: ocupa a largura toda. */
+      &.larga {
+        max-width: none;
+
+        li {
+          align-items: center;
+        }
+
+        .acoes-it {
+          align-self: center;
+        }
+      }
     }
   }
+}
+
+/* Texto clicável com uma setinha, no lugar de botão. */
+.link-acao {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+  text-decoration: none;
+
+  app-icone {
+    transition: transform var(--rapido, 0.15s) var(--ease, ease);
+  }
+
+  &:hover {
+    color: var(--ink);
+
+    app-icone {
+      transform: translateX(3px);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
+  &.destaque {
+    color: var(--accent);
+
+    &:hover {
+      color: var(--accent);
+    }
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: default;
+
+    app-icone {
+      transform: none;
+    }
+  }
+}
+
+/* Links de navegação no fim do passo, alinhados com o texto das etapas. */
+.rodape-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2) var(--e5);
+  margin-top: var(--e5);
+  padding-left: calc(16px + var(--e4));
 }
 
 /* ---------- Resumo lateral ---------- */
@@ -849,8 +1208,9 @@
 }
 
 /* Prévia da mensagem que o tutor vai receber. */
+/* Mensagem enviada ao tutor: mesma caixa suave do link no cartão "Próximo passo", com o texto direto dentro. */
 .mensagem {
-  padding: var(--e4);
+  padding: 10px 14px 12px;
   border-radius: var(--r-md);
   background: var(--surface-2);
   border: 1px solid var(--line);
@@ -859,19 +1219,18 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    margin-bottom: var(--e2);
+    margin-bottom: 6px;
     font-size: 12px;
     font-weight: 700;
     color: var(--ink-3);
   }
 
   .balao {
-    padding: 10px 12px;
-    border-radius: 4px 14px 14px 14px;
-    background: var(--surface);
-    box-shadow: var(--sombra-1);
-    font-size: 14px;
-    line-height: 1.45;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+    white-space: pre-line;
   }
 }
 
@@ -1272,7 +1631,7 @@
 }
 
 .detalhes-envio {
-  margin-top: var(--e5);
+  margin-top: var(--e4);
 
   .par {
     display: flex;
@@ -1303,6 +1662,47 @@
 @media (max-width: 640px) {
   .fgrid {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Tutor que já existe com o CPF digitado: ocupa o lugar dos campos e leva direto ao próximo passo. */
+.tutor-achado {
+  display: flex;
+  align-items: center;
+  gap: var(--e3);
+  padding: var(--e3) var(--e4);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--line-2);
+  align-self: stretch;
+
+  .sinal {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--ok);
+    color: #fff;
+  }
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .rotulo {
+    font-size: 12px;
+    color: var(--ok);
+    font-weight: 600;
+  }
+
+  b {
+    font-size: 16px;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -1379,12 +1779,12 @@
   }
 
   .antes {
-    background: var(--bad-soft);
+    background: var(--surface-2);
     color: var(--bad);
   }
 
   .depois {
-    background: var(--ok-soft);
+    background: var(--surface-2);
     color: var(--ok);
   }
 }
@@ -1547,9 +1947,9 @@
 
   &:hover,
   &:focus-visible {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-    color: var(--accent);
+    border-color: var(--ink-3);
+    background: var(--surface-2);
+    color: var(--ink);
   }
 }
 
@@ -1573,8 +1973,8 @@
   }
 
   &.mudou {
-    border-color: var(--warn);
-    background: var(--warn-soft);
+    border-color: var(--warn-ponto);
+    background: var(--surface);
   }
 
   b {
@@ -1630,17 +2030,39 @@
   }
 
   &.coberto {
-    background: var(--ok-soft);
+    background: var(--surface);
+    border-color: var(--line);
     color: var(--ink-2);
+
+    b::before {
+      content: '';
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      vertical-align: 1px;
+    }
   }
 
   &:hover:not(:disabled) {
     border-color: var(--accent);
   }
 
+  &.zerado {
+    background: var(--surface);
+    border-color: var(--line);
+    color: var(--warn);
+
+    b {
+      color: var(--warn);
+    }
+  }
+
   &.mudou {
-    border-color: var(--warn);
-    box-shadow: inset 0 0 0 1px var(--warn);
+    border-color: var(--warn-ponto);
+    box-shadow: inset 0 0 0 1px var(--warn-ponto);
   }
 
   &:disabled {
@@ -1663,9 +2085,9 @@
   gap: 16px;
   margin-top: 16px;
   padding: 12px 16px;
-  border: 1px solid var(--warn);
+  border: 1px solid var(--line-2);
   border-radius: var(--r-md);
-  background: var(--warn-soft);
+  background: var(--surface);
   box-shadow: var(--sombra-3);
 
   .acoes {
@@ -1764,21 +2186,20 @@
     .chip-botao {
       padding: 4px 10px;
       border: 1px solid var(--line-2);
-      border-radius: 999px;
+      border-radius: 6px;
       background: var(--surface);
       font: inherit;
       font-size: 12.5px;
       cursor: pointer;
 
       &:hover {
-        border-color: var(--accent);
+        border-color: var(--ink-3);
       }
 
       &.ativa {
-        border-color: var(--accent);
-        background: var(--accent-soft);
-        color: var(--accent);
-        font-weight: 700;
+        border-color: var(--brand);
+        background: var(--brand);
+        color: var(--on-brand);
       }
     }
   }
@@ -1844,8 +2265,7 @@
   }
 
   .aviso-amarelo {
-    background: var(--warn-soft);
-    color: var(--warn);
-    border-color: var(--warn);
+    color: var(--ink);
+    border-color: color-mix(in srgb, var(--warn-ponto) 45%, var(--line));
   }
 }

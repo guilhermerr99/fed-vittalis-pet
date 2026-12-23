@@ -11,32 +11,7 @@
   display: flex;
   padding: 40px 56px;
   color: var(--on-brand);
-  background: linear-gradient(150deg, #101a26 0%, var(--brand-2) 62%, #1f5167 120%);
-}
-
-.orbe {
-  position: absolute;
-  border-radius: 50%;
-  filter: blur(60px);
-  opacity: 0.5;
-  animation: flutuar 14s ease-in-out infinite alternate;
-
-  &.um {
-    width: 380px;
-    height: 380px;
-    right: -120px;
-    top: -100px;
-    background: var(--accent-2);
-  }
-
-  &.dois {
-    width: 320px;
-    height: 320px;
-    left: -100px;
-    bottom: -90px;
-    background: var(--accent);
-    animation-delay: -6s;
-  }
+  background: var(--brand);
 }
 
 .vitrine-conteudo {
@@ -54,7 +29,7 @@
   display: flex;
   flex-direction: column;
   gap: 18px;
-  animation: subir 800ms 120ms var(--ease) both;
+  animation: subir 800ms 120ms var(--ease) backwards;
 
   h2 {
     font-size: clamp(32px, 3.4vw, 44px);
@@ -116,7 +91,7 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  animation: subir 700ms 80ms var(--ease) both;
+  animation: subir 700ms 80ms var(--ease) backwards;
 
   h1 {
     font-size: 32px;
@@ -136,6 +111,10 @@
   align-self: center;
   object-fit: contain;
   margin-bottom: var(--e2);
+}
+
+.centrado {
+  align-self: center;
 }
 
 .com-botao {
@@ -173,12 +152,6 @@
   from {
     opacity: 0;
     transform: translateY(14px);
-  }
-}
-
-@keyframes flutuar {
-  to {
-    transform: translate(40px, 30px) scale(1.08);
   }
 }
 

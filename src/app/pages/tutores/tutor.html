@@ -1,144 +1,187 @@
-<header class="ph">
-  <div>
-    <h1>{{ tutor()?.nome ?? 'Tutor' }}</h1>
-    <p>Dados do tutor e animais cadastrados.</p>
-  </div>
-  <div class="row">
-    @if (tutor()?.animais?.length) {
-      <a routerLink="/nova-contratacao" [queryParams]="{ tutor: tutor()?.id }" class="btn btn-primary">Contratar plano</a>
+@if (noModal()) {
+  <div class="fundo" (click)="clicouFora()"></div>
+  <div class="caixa" role="dialog" aria-modal="true" aria-labelledby="tutor-titulo">
+    <header class="cab">
+      <div class="quem">
+        <h2 id="tutor-titulo">{{ tutor()?.nome ?? 'Tutor' }}</h2>
+        @if (tutor(); as t) {
+          <p class="num">{{ formatarTelefone(t.telefone) }}</p>
+        }
+      </div>
+      <button type="button" class="x" aria-label="Fechar" (click)="fechar.emit()"><app-icone nome="x" [tamanho]="20" /></button>
+    </header>
+    <div class="corpo"><ng-container [ngTemplateOutlet]="ficha" /></div>
+    @if (tutor(); as t) {
+      <footer class="pe"><ng-container [ngTemplateOutlet]="acoes" /></footer>
     }
-    <a routerLink="/tutores" class="btn btn-ghost">Voltar à lista</a>
   </div>
-</header>
-
-<div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
+} @else {
+  <header class="ph">
+    <div>
+      <h1>{{ tutor()?.nome ?? 'Tutor' }}</h1>
+      <p>Dados, animais e contratos.</p>
+    </div>
+    <a routerLink="/tutores" class="btn btn-ghost">Voltar à lista</a>
+  </header>
+  <ng-container [ngTemplateOutlet]="ficha" />
+  @if (tutor()) {
+    <div class="pe solto"><ng-container [ngTemplateOutlet]="acoes" /></div>
   }
-  @if (aviso(); as mensagem) {
-    <p class="alert ok" role="status">{{ mensagem }}</p>
+}
+
+<ng-template #acoes>
+  @if (podeExcluir()) {
+    <button type="button" class="btn btn-danger" (click)="excluirTutor()"><app-icone nome="lixeira" [tamanho]="16" />Excluir tutor</button>
   }
+  @if (tutor()?.animais?.length) {
+    <a routerLink="/nova-contratacao" [queryParams]="{ tutor: tutor()?.id }" class="btn btn-primary principal"><app-icone nome="mais" [tamanho]="16" />Contratar plano</a>
+  }
+</ng-template>
 
-  @if (tutor(); as t) {
-    <section class="card stack" aria-label="Dados do tutor">
-      <div class="row between">
-        <h2>Tutor</h2>
-        @if (!editandoTutor()) {
-          <button type="button" class="btn btn-ghost btn-sm" (click)="editarTutor()">Editar</button>
-        }
-      </div>
+<ng-template #ficha>
+  <div class="ficha">
+    <app-aviso tipo="erro" [texto]="erro()" />
+    <app-aviso tipo="ok" [texto]="aviso()" />
 
-      @if (editandoTutor()) {
-        <form class="stack" [formGroup]="formTutor" (ngSubmit)="salvarTutor()" novalidate>
-          <div class="grade">
-            <div class="field">
-              <label for="tn">Nome completo</label>
-              <input id="tn" class="inp" formControlName="nome" autocomplete="off" />
-              @if (formTutor.controls.nome.touched && formTutor.controls.nome.invalid) {
-                <small class="erro">Informe o nome e o sobrenome.</small>
-              }
-            </div>
-            <div class="field">
-              <label for="tt">Telefone (WhatsApp)</label>
-              <input id="tt" class="inp" inputmode="tel" formControlName="telefone" autocomplete="off" (input)="mascararTelefone($event)" />
-              @if (formTutor.controls.telefone.touched && formTutor.controls.telefone.invalid) {
-                <small class="erro">Informe o DDD e o número do celular.</small>
-              }
-            </div>
-            <div class="field">
-              <label for="te">E-mail</label>
-              <input id="te" class="inp" type="email" formControlName="email" autocomplete="off" />
-              @if (formTutor.controls.email.touched && formTutor.controls.email.invalid) {
-                <small class="erro">E-mail inválido.</small>
-              }
-            </div>
-          </div>
-          <p class="muted">O CPF não pode ser alterado. Se foi digitado errado, fale com a gestão.</p>
-          <div class="row" style="justify-content: flex-end">
-            <button type="button" class="btn btn-ghost" (click)="editandoTutor.set(false)">Cancelar</button>
-            <button type="submit" class="btn btn-primary" [disabled]="salvando()">Salvar</button>
-          </div>
-        </form>
-      } @else {
-        <dl class="dados">
-          <div><dt>CPF</dt><dd class="num">{{ t.cpfFormatado }}</dd></div>
-          <div><dt>Telefone</dt><dd class="num">{{ formatarTelefone(t.telefone) }}</dd></div>
-          <div><dt>E-mail</dt><dd>{{ t.email || '—' }}</dd></div>
-          <div><dt>Ciência do aviso de privacidade</dt><dd class="num">{{ t.lgpdConsentidoEm | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
-        </dl>
-      }
-    </section>
-
-    <section class="stack" aria-label="Animais">
-      <div class="row between">
-        <h2>Animais</h2>
-        @if (!editandoAnimal()) {
-          <button type="button" class="btn btn-primary btn-sm" (click)="novoAnimal()">Novo animal</button>
-        }
-      </div>
-
-      @if (editandoAnimal()) {
-        <div class="card">
-          <app-animal-form
-            [especies]="especies()"
-            [animal]="animalEmEdicao()"
-            [salvando]="salvando()"
-            (enviar)="salvarAnimal($event)"
-            (cancelar)="cancelarAnimal()"
-          />
+    @if (tutor(); as t) {
+      <section aria-label="Dados do tutor">
+        <div class="sec">
+          <h3>Dados do tutor</h3>
+          @if (!editandoTutor()) {
+            <button type="button" class="btn btn-ghost btn-sm" (click)="editarTutor()"><app-icone nome="caneta" [tamanho]="15" />Editar</button>
+          }
         </div>
-      }
 
-      <div class="tbl">
-        <table>
-          <thead>
-            <tr>
-              <th>Animal</th>
-              <th>Espécie e raça</th>
-              <th>Nascimento</th>
-              <th>Microchip</th>
-              <th>Situação</th>
-              <th><span class="sr">Ações</span></th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (a of t.animais; track a.id) {
-              <tr>
-                <td>
+        <div class="bloco">
+          @if (editandoTutor()) {
+            <form class="stack" [formGroup]="formTutor" (ngSubmit)="salvarTutor()" novalidate>
+              <div class="grade">
+                <div class="field">
+                  <label for="tn">Nome completo</label>
+                  <input id="tn" class="inp" formControlName="nome" autocomplete="off" />
+                  @if (formTutor.controls.nome.touched && formTutor.controls.nome.invalid) {
+                    <small class="erro">Informe o nome e o sobrenome.</small>
+                  }
+                </div>
+                <div class="field">
+                  <label for="tt">Telefone (WhatsApp)</label>
+                  <input id="tt" class="inp" inputmode="tel" formControlName="telefone" autocomplete="off" (input)="mascararTelefone($event)" />
+                  @if (formTutor.controls.telefone.touched && formTutor.controls.telefone.invalid) {
+                    <small class="erro">Informe o DDD e o número do celular.</small>
+                  }
+                </div>
+                <div class="field">
+                  <label for="te">E-mail</label>
+                  <input id="te" class="inp" type="email" formControlName="email" autocomplete="off" />
+                  @if (formTutor.controls.email.touched && formTutor.controls.email.invalid) {
+                    <small class="erro">E-mail inválido.</small>
+                  }
+                </div>
+              </div>
+              <p class="muted">O CPF não pode ser alterado.</p>
+              <div class="row" style="justify-content: flex-end">
+                <button type="button" class="btn btn-ghost" (click)="editandoTutor.set(false)">Cancelar</button>
+                <button type="submit" class="btn btn-primary" [disabled]="salvando()">Salvar</button>
+              </div>
+            </form>
+          } @else {
+            <dl class="dados">
+              <div><dt>CPF</dt><dd class="num">{{ t.cpfFormatado }}</dd></div>
+              <div><dt>Telefone</dt><dd class="num">{{ formatarTelefone(t.telefone) }}</dd></div>
+              <div class="email"><dt>E-mail</dt><dd>{{ t.email || '—' }}</dd></div>
+              <div><dt>Ciência do aviso de privacidade</dt><dd class="num">{{ t.lgpdConsentidoEm | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+            </dl>
+          }
+        </div>
+      </section>
+
+      <section aria-label="Animais">
+        <div class="sec">
+          <h3>Animais</h3>
+          @if (!editandoAnimal()) {
+            <button type="button" class="btn btn-ghost btn-sm" (click)="novoAnimal()"><app-icone nome="mais" [tamanho]="15" />Novo animal</button>
+          }
+        </div>
+
+        @if (editandoAnimal(); as alvo) {
+          <div class="bloco form-animal">
+            @for (chave of [alvo]; track chave) {
+              <app-animal-form
+                [especies]="especies()"
+                [animal]="animalEmEdicao()"
+                [salvando]="salvando()"
+                (enviar)="salvarAnimal($event)"
+                (cancelar)="cancelarAnimal()"
+              />
+            }
+          </div>
+        }
+
+        <div class="animais">
+          @for (a of t.animais; track a.id) {
+            <article class="animal">
+              <div class="topo">
+              <app-foto-do-animal [animalId]="a.id" [nome]="a.nome" [editavel]="true" (erro)="erro.set($event)" />
+              <div class="do-animal">
+                <div class="nome">
                   <b>{{ a.nome }}</b>
-                  <div class="muted">{{ a.sexo === 'M' ? 'Macho' : a.sexo === 'F' ? 'Fêmea' : '' }}</div>
-                </td>
-                <td>{{ rotuloEspecie(a.especie) }}{{ a.raca ? ' · ' + a.raca : '' }}</td>
-                <td>
-                  <span class="num">{{ a.nascimento | date: 'dd/MM/yyyy' }}</span>
-                  <div class="muted">{{ idade(a) }}</div>
-                </td>
-                <td class="num">{{ a.microchip || '—' }}</td>
-                <td>
                   @if (a.ativo) {
                     <span class="chip ok">Ativo</span>
                   } @else {
                     <span class="chip">Inativo</span>
                   }
-                </td>
-                <td class="dir">
+                </div>
+                <dl class="miudos">
+                  <div><dt>Espécie e raça</dt><dd>{{ rotuloEspecie(a.especie) }}{{ a.raca ? ' · ' + a.raca : '' }}</dd></div>
+                  <div><dt>Sexo</dt><dd>{{ a.sexo === 'M' ? 'Macho' : a.sexo === 'F' ? 'Fêmea' : '—' }}</dd></div>
+                  <div><dt>Nascimento</dt><dd class="num">{{ a.nascimento | date: 'dd/MM/yyyy' }} · {{ idade(a) }}</dd></div>
+                  <div><dt>Microchip</dt><dd class="num">{{ a.microchip || '—' }}</dd></div>
+                </dl>
+              </div>
+              </div>
+              <div class="botoes">
+                @if (podeExcluir()) {
+                  <button type="button" class="btn btn-danger btn-sm" (click)="excluirAnimal(a)">Excluir</button>
+                }
+                <div class="direita">
+                  @if (!a.ativo) {
+                    <button type="button" class="btn btn-ghost btn-sm" (click)="alternarAnimal(a)">Ativar</button>
+                  }
+                  <button type="button" class="btn btn-ghost btn-sm" (click)="editarAnimal(a)">Editar</button>
                   @if (a.ativo) {
                     <a routerLink="/veterinario" [queryParams]="{ animal: a.id }" class="btn btn-ghost btn-sm">Atender</a>
                   }
-                  <button type="button" class="btn btn-ghost btn-sm" (click)="editarAnimal(a)">Editar</button>
-                  <button type="button" class="btn btn-ghost btn-sm" (click)="alternarAnimal(a)">{{ a.ativo ? 'Desativar' : 'Ativar' }}</button>
-                </td>
-              </tr>
-            } @empty {
-              <tr>
-                <td colspan="6" class="vazio">Nenhum animal cadastrado para este tutor.</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
-  } @else {
-    <p class="muted">{{ carregando() ? 'Carregando…' : '' }}</p>
-  }
-</div>
+                </div>
+              </div>
+            </article>
+          } @empty {
+            <p class="bloco muted">Nenhum animal cadastrado para este tutor.</p>
+          }
+        </div>
+      </section>
+
+      <section aria-label="Contratos">
+        <div class="sec"><h3>Contratos</h3></div>
+        <div class="contratos">
+          @for (c of contratos(); track c.id) {
+            <a class="contrato" [routerLink]="['/contratos', c.id]">
+              <span class="qual">
+                <b>{{ c.planoNome }}</b>
+                <small><span class="num">{{ c.numero }}</span>{{ nomesDe(c) ? ' · ' + nomesDe(c) : '' }}</small>
+              </span>
+              <span class="preco">
+                <span class="valor num">{{ c.mensalidadeTotalCentavos | reais }}/mês</span>
+                <span [class]="'chip ' + classeDaSituacao(c.situacao)">{{ c.situacaoRotulo }}</span>
+              </span>
+              <app-icone nome="seta" [tamanho]="16" />
+            </a>
+          } @empty {
+            <p class="bloco muted">{{ contratos() === null ? 'Carregando…' : 'Nenhum contrato.' }}</p>
+          }
+        </div>
+      </section>
+    } @else {
+      <p class="muted">{{ carregando() ? 'Carregando…' : '' }}</p>
+    }
+  </div>
+</ng-template>

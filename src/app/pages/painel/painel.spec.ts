@@ -16,6 +16,7 @@ const painel = (extra: Record<string, unknown> = {}) => ({
     valorEmAtrasoCentavos: 17980,
     atendimentosNoMes: 9,
     coparticipacaoPendenteCentavos: 5000,
+    coparticipacaoRecebidaNoMesCentavos: 7500,
   },
   contratosPorSituacao: [
     { chave: 'RASCUNHO', rotulo: 'Rascunho', valor: 1 },
@@ -24,7 +25,11 @@ const painel = (extra: Record<string, unknown> = {}) => ({
     { chave: 'CANCELADO', rotulo: 'Cancelado', valor: 0 },
   ],
   receitaPorMes: ['jun/26', 'jul/26', 'ago/26', 'set/26', 'out/26', 'nov/26'].map((rotulo, i) => ({ mes: `2026-0${i + 6}`, rotulo, valor: i * 20000 })),
-  contratosAtivadosPorMes: ['jun/26', 'jul/26', 'ago/26', 'set/26', 'out/26', 'nov/26'].map((rotulo, i) => ({ mes: `2026-0${i + 6}`, rotulo, valor: i })),
+  recebimentosPorMes: [
+    { mes: '2026-10', rotulo: 'out/26', brutoCentavos: 70000, liquidoCentavos: 0, semLiquidoCentavos: 70000 },
+    { mes: '2026-11', rotulo: 'nov/26', brutoCentavos: 89900, liquidoCentavos: 80000, semLiquidoCentavos: 5000 },
+  ],
+  contratosAtivadosPorMes: ['jun/26','jul/26', 'ago/26', 'set/26', 'out/26', 'nov/26'].map((rotulo, i) => ({ mes: `2026-0${i + 6}`, rotulo, valor: i })),
   vendas: {
     contratosHoje: 1,
     valorHojeCentavos: 19000,
@@ -72,7 +77,16 @@ describe('Painel da gestão', () => {
     expect(t).toContain('1.348,50');
     expect(t).toContain('15 animal(is) cobertos');
     expect(t).toContain('899,00');
-    expect(t).toContain('449,50 ainda a receber');
+    expect(t).toContain('A receber');
+    expect(t).toContain('449,50');
+    expect(t).toContain('Valores brutos');
+    expect(t).toContain('Recebido neste mês (bruto)');
+    expect(t).toContain('Previsto no mês');
+    // Líquido do mês: 800,00; a taxa sai só do que tem líquido (899,00 − 50,00 − 800,00 = 49,00).
+    expect(t).toContain('800,00');
+    expect(t).toContain('49,00');
+    expect(t).toContain('50,00 sem líquido informado');
+    expect(t).toContain('líquido não informado');
     expect(t).toContain('Contratos ativos');
     expect(t).toContain('179,80 por mês em risco');
     expect(t).toContain('nov/26');
@@ -80,7 +94,10 @@ describe('Painel da gestão', () => {
     expect(t).toContain('Exceções de carência aguardando a gestão');
     expect(t).toContain('15 contratos no total');
     expect(t).toContain('9 atendimento(s) concluído(s)');
-    expect(t).toContain('50,00 em coparticipação pendente');
+    expect(t).toContain('Coparticipação recebida');
+    expect(t).toContain('75,00');
+    expect(t).toContain('50,00 pendente');
+    expect(t).toContain('Taxas');
     expect(el.querySelectorAll('app-barras').length).toBe(3);
     expect(el.querySelector('a[href="/excecoes"]')).not.toBeNull();
   });
@@ -105,8 +122,8 @@ describe('Painel da gestão', () => {
 
   it('sem nada pendente, diz que está tudo em dia', () => {
     const el = abrir(painel({ atencao: [], procedimentosMaisUsados: [] }));
-    expect(el.textContent).toContain('Tudo em dia');
-    expect(el.textContent).toContain('Ainda não há atendimentos concluídos');
+    expect(el.textContent).toContain('Nenhuma pendência');
+    expect(el.textContent).toContain('Nenhum atendimento no período');
   });
 
   it('o erro do servidor aparece como alerta', () => {

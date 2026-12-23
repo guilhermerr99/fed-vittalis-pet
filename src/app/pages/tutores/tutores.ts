@@ -4,13 +4,16 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { debounceTime, distinctUntilChanged } from 'rxjs';
 import { Icone } from '../../shared/icone';
-import { mascaraTelefone, rotuloDaEspecie } from '../../shared/documentos';
+import { mascaraTelefone } from '../../shared/documentos';
 import { mensagemDeErro } from '../login/login';
 import { Pagina, ResumoDoTutor, TutoresService } from './tutores.service';
+import { Aviso } from '../../shared/aviso';
+import { Tutor } from './tutor';
+import { AnimaisDaLinha } from '../../shared/animais-da-linha';
 
 @Component({
   selector: 'app-tutores',
-  imports: [ReactiveFormsModule, RouterLink, Icone],
+  imports: [ReactiveFormsModule, RouterLink, Icone, Aviso, Tutor, AnimaisDaLinha],
   templateUrl: './tutores.html',
 })
 export class Tutores implements OnInit {
@@ -21,6 +24,9 @@ export class Tutores implements OnInit {
   protected readonly dados = signal<Pagina<ResumoDoTutor> | null>(null);
   protected readonly carregando = signal(true);
   protected readonly erro = signal<string | null>(null);
+  protected readonly aviso = signal<string | null>(null);
+  /** O tutor aberto no modal. */
+  protected readonly aberto = signal<string | null>(null);
   protected readonly pagina = signal(0);
   protected readonly totalDePaginas = computed(() => {
     const d = this.dados();
@@ -28,7 +34,8 @@ export class Tutores implements OnInit {
   });
 
   protected readonly telefone = mascaraTelefone;
-  protected readonly especie = rotuloDaEspecie;
+  /** Muda quando o modal fecha, para as fotos da lista serem buscadas de novo (a pessoa pode ter trocado alguma lá). */
+  protected readonly versao = signal(0);
 
   ngOnInit(): void {
     this.busca.valueChanges
@@ -45,7 +52,23 @@ export class Tutores implements OnInit {
     this.carregar();
   }
 
-  private carregar(): void {
+  protected abrir(id: string): void {
+    this.aviso.set(null);
+    this.aberto.set(id);
+  }
+
+  protected fechou(): void {
+    this.aberto.set(null);
+    this.versao.update((v) => v + 1);
+  }
+
+  protected saiu(mensagem: string): void {
+    this.aberto.set(null);
+    this.aviso.set(mensagem);
+    this.carregar();
+  }
+
+  protected carregar(): void {
     this.carregando.set(true);
     this.erro.set(null);
     this.api.buscar(this.busca.value, this.pagina()).subscribe({

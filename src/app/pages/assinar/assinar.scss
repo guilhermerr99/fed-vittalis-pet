@@ -1,0 +1,132 @@
+/* Página do tutor: uma coluna só, pensada primeiro para o celular. */
+.assinar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e5);
+  width: 100%;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: var(--e5) var(--e4) var(--e6);
+  font-size: 16px;
+}
+
+header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--e1);
+
+  img {
+    width: 150px;
+    height: auto;
+  }
+
+  span {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+}
+
+h1 {
+  font-size: 24px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+  padding: var(--e5);
+}
+
+.resumo {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e1);
+}
+
+.paginas {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    box-shadow: var(--sombra-2);
+  }
+}
+
+.aceite {
+  display: flex;
+  gap: var(--e3);
+  align-items: flex-start;
+  min-height: 44px;
+  font-weight: 600;
+  cursor: pointer;
+
+  input {
+    flex: none;
+    width: 22px;
+    height: 22px;
+    margin: 1px 0 0;
+  }
+}
+
+.rubrica {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e2);
+
+  .linha {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--e3);
+  }
+
+  canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 600 / 220;
+    background: #fff;
+    border: 2px dashed var(--line-2);
+    border-radius: var(--r-md);
+    cursor: crosshair;
+    /* Sem isto o celular rola a página em vez de desenhar. */
+    touch-action: none;
+  }
+}
+
+.leve {
+  color: var(--ink-3);
+  font-size: 14px;
+  text-align: center;
+}
+
+.feito {
+  align-items: center;
+  text-align: center;
+
+  .marca-ok {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 50%;
+    border: 2px solid var(--ok);
+    color: var(--ok);
+    font-size: 28px;
+    font-weight: 600;
+  }
+}
+
+footer {
+  font-size: 13px;
+  color: var(--ink-3);
+  text-align: center;
+}

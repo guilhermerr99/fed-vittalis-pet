@@ -1,9 +1,9 @@
 ﻿import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Subscription, catchError, distinctUntilChanged, map, of, switchMap, tap, timer } from 'rxjs';
+import { Subscription, catchError, distinctUntilChanged, map, of, switchMap, tap, timer, EMPTY, exhaustMap, filter, fromEvent, merge } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ReaisPipe } from '../../shared/dinheiro';
 import { cpfValido, idadeEmTexto, mascaraCpf, mascaraTelefone, rotuloDaEspecie, soDigitos } from '../../shared/documentos';
@@ -12,15 +12,29 @@ import { Passos } from '../../shared/passos';
 import { abrirPdf } from '../../shared/pdf';
 import { ConfiguracoesService, Plano } from '../configuracoes/configuracoes.service';
 import { mensagemDeErro } from '../login/login';
-import { AnimalForm } from '../tutores/animal-form';
+import { AnimalForm, AnimalPreenchido } from '../tutores/animal-form';
 import { cpf as validarCpf, email as validarEmail, nomeCompleto as validarNome, telefone as validarTelefone } from '../tutores/tutor-form';
 import { Animal, DadosDoAnimal, NovoTutor, ResumoDoTutor, Tutor, TutoresService } from '../tutores/tutores.service';
-import { Assinatura, Cobranca, Contrato, ContratosService, Gateway, Simulacao } from './contratos.service';
+import { Assinatura, Cobranca, Contrato, ContratosService, Gateway, Recorrencia, Simulacao } from './contratos.service';
+import { Aviso } from '../../shared/aviso';
 
 interface Carencia {
   dias: number;
   nomes: string;
 }
+
+/** Onde a pessoa parou. Guarda só códigos, nenhum dado pessoal, e só neste navegador. */
+interface Rascunho {
+  etapa: number;
+  tutorId: string;
+  animais: string[];
+  planoId: string | null;
+  contratoId: string | null;
+  salvoEm: number;
+}
+
+/** Depois disso o rascunho é descartado: a conversa com o tutor já esfriou. */
+const VALIDADE_DO_RASCUNHO_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Nova contratação em seis telas: Tutor, Animais, Plano, Revisão, Assinatura e Pagamento. O valor vem do servidor
@@ -29,7 +43,7 @@ interface Carencia {
  */
 @Component({
   selector: 'app-contrato-novo',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, AnimalForm, ReaisPipe, Passos, Icone],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, AnimalForm, ReaisPipe, Passos, Icone, Aviso],
   templateUrl: './contrato-novo.html',
 })
 export class ContratoNovo implements OnInit {
@@ -75,8 +89,18 @@ export class ContratoNovo implements OnInit {
   protected readonly assinatura = signal<Assinatura | null>(null);
   protected readonly cobranca = signal<Cobranca | null>(null);
   protected readonly gateway = signal<Gateway | null>(null);
+  /** A cobrança no cartão e o link enviado ao tutor. Indefinida até a resposta chegar; nula se o link não foi gerado. */
+  protected readonly recorrencia = signal<Recorrencia | null | undefined>(undefined);
 
   protected readonly linkCopiado = signal(false);
+  /** Verdadeiro quando a tela abriu de onde a pessoa tinha parado. */
+  protected readonly retomada = signal(false);
+  /** Só passa a guardar o ponto depois de ler o que já estava guardado, para não apagá-lo. */
+  private readonly gravando = signal(false);
+  private readonly chaveDoRascunho = computed(() => {
+    const id = this.auth.usuario()?.id;
+    return id ? `vittalis.nova-contratacao.${id}` : null;
+  });
   private acompanhamento: Subscription | null = null;
 
   protected readonly salvando = signal(false);
@@ -106,6 +130,31 @@ export class ContratoNovo implements OnInit {
 
   /** A partir da criação do contrato, os dados dos primeiros passos não mudam mais. */
   protected readonly travado = computed(() => this.contrato() !== null);
+
+  constructor() {
+    // Guarda o ponto a cada mudança. Sem tutor (primeira tela) ou com o contrato ativo, não há o que retomar.
+    effect(() => {
+      const chave = this.chaveDoRascunho();
+      const etapa = this.etapa();
+      const tutor = this.tutor();
+      const animais = this.selecionados();
+      const planoId = this.planoId();
+      const contrato = this.contrato();
+      if (!this.gravando() || !chave) {
+        return;
+      }
+      try {
+        if (!tutor || etapa >= 7) {
+          localStorage.removeItem(chave);
+        } else {
+          const r: Rascunho = { etapa, tutorId: tutor.id, animais, planoId, contratoId: contrato?.id ?? null, salvoEm: Date.now() };
+          localStorage.setItem(chave, JSON.stringify(r));
+        }
+      } catch {
+        // Armazenamento bloqueado pelo navegador: a contratação segue normalmente, só não é retomada.
+      }
+    });
+  }
 
   ngOnInit(): void {
     this.config.parametros().subscribe({ next: (p) => this.especies.set(p.especiesAceitas) });
@@ -151,7 +200,138 @@ export class ContratoNovo implements OnInit {
     const tutorDaUrl = this.rota.snapshot.queryParamMap.get('tutor');
     if (tutorDaUrl) {
       this.escolherTutor(tutorDaUrl);
+      this.gravando.set(true);
+    } else {
+      this.retomarRascunho();
     }
+  }
+
+  // ----- retomar de onde parou -----
+
+  private lerRascunho(): Rascunho | null {
+    const chave = this.chaveDoRascunho();
+    if (!chave) {
+      return null;
+    }
+    try {
+      const bruto = localStorage.getItem(chave);
+      if (!bruto) {
+        return null;
+      }
+      const r = JSON.parse(bruto) as Rascunho;
+      const valido =
+        typeof r.tutorId === 'string' && typeof r.etapa === 'number' && Array.isArray(r.animais) && Date.now() - r.salvoEm < VALIDADE_DO_RASCUNHO_MS;
+      if (!valido) {
+        localStorage.removeItem(chave);
+        return null;
+      }
+      return r;
+    } catch {
+      return null;
+    }
+  }
+
+  private descartarRascunho(): void {
+    const chave = this.chaveDoRascunho();
+    if (chave) {
+      try {
+        localStorage.removeItem(chave);
+      } catch {
+        // sem armazenamento: nada a descartar
+      }
+    }
+    this.gravando.set(true);
+  }
+
+  private retomarRascunho(): void {
+    const r = this.lerRascunho();
+    if (!r) {
+      this.gravando.set(true);
+      return;
+    }
+    if (r.contratoId) {
+      this.retomarContrato(r, r.contratoId);
+    } else {
+      this.tutores.consultar(r.tutorId).subscribe({
+        next: (t) => this.definirTutor(t, r),
+        error: () => this.descartarRascunho(),
+      });
+    }
+  }
+
+  /** O contrato já foi criado: volta para a assinatura ou o pagamento, conforme o que já aconteceu. */
+  private retomarContrato(r: Rascunho, contratoId: string): void {
+    this.contratos.consultar(contratoId).subscribe({
+      next: (d) => {
+        if (['ATIVO', 'CANCELADO', 'EXPIRADO'].includes(d.contrato.situacao)) {
+          this.descartarRascunho();
+          return;
+        }
+        this.tutores.consultar(r.tutorId).subscribe({
+          next: (t) => {
+            this.tutor.set(t);
+            this.contrato.set(d.contrato);
+            this.selecionados.set(d.contrato.animais.map((a) => a.id));
+            this.planoId.set(d.contrato.planoId);
+            this.atualizarSimulacao();
+            this.contratos.assinatura(contratoId).subscribe({
+              next: (a) => {
+                this.assinatura.set(a);
+                if (a.situacao === 'ASSINADA') {
+                  this.aoAtualizarAssinatura(a);
+                } else {
+                  this.etapa.set(5);
+                  this.acompanharAssinatura();
+                }
+                this.retomada.set(true);
+                this.gravando.set(true);
+              },
+              // Contrato criado, mas ainda sem envio para assinatura: volta à revisão, onde o envio é refeito.
+              error: () => {
+                this.etapa.set(4);
+                this.carregarCarencias();
+                this.retomada.set(true);
+                this.gravando.set(true);
+              },
+            });
+          },
+          error: () => this.descartarRascunho(),
+        });
+      },
+      error: () => this.descartarRascunho(),
+    });
+  }
+
+  /** Antes do contrato: devolve o tutor, os animais e o plano marcados, e a tela em que estava (no máximo a revisão). */
+  private aplicarRascunho(t: Tutor, r: Rascunho): void {
+    // A espécie aceita não entra na conta: os parâmetros podem ainda não ter chegado, e o servidor confere ao criar o contrato.
+    const animais = r.animais.filter((id) => t.animais.some((a) => a.id === id && a.ativo && !this.emContrato().has(a.id)));
+    if (animais.length === 0) {
+      // Só o tutor tinha sido escolhido (ou os animais já não estão livres): volta para a escolha dos animais.
+      this.preSelecionar(t);
+      this.retomada.set(true);
+      this.gravando.set(true);
+      return;
+    }
+    this.selecionados.set(animais);
+    if (r.planoId) {
+      this.planoId.set(r.planoId);
+    }
+    this.atualizarSimulacao();
+    const etapa = Math.min(r.etapa, 4);
+    if (etapa >= 3) {
+      this.etapa.set(this.planoId() ? etapa : 3);
+      if (etapa === 4 && this.planoId()) {
+        this.carregarCarencias();
+      }
+    }
+    this.retomada.set(true);
+    this.gravando.set(true);
+  }
+
+  /** "Começar do zero": limpa a contratação em andamento. Um contrato já criado continua na lista de contratos. */
+  protected comecarDoZero(): void {
+    this.reiniciar();
   }
 
   private travarCampos(travar: boolean): void {
@@ -207,6 +387,7 @@ export class ContratoNovo implements OnInit {
     }
     this.erro.set(null);
     this.aviso.set(null);
+    this.retomada.set(false);
     this.etapa.set(etapa);
   }
 
@@ -265,7 +446,7 @@ export class ContratoNovo implements OnInit {
     this.erro.set(null);
   }
 
-  private definirTutor(t: Tutor): void {
+  private definirTutor(t: Tutor, retomar?: Rascunho): void {
     this.tutor.set(t);
     this.selecionados.set([]);
     this.emContrato.set(new Map());
@@ -280,9 +461,9 @@ export class ContratoNovo implements OnInit {
           c.animais.forEach((a) => mapa.set(a.id, c.numero));
         }
         this.emContrato.set(mapa);
-        this.preSelecionar(t);
+        retomar ? this.aplicarRascunho(t, retomar) : this.preSelecionar(t);
       },
-      error: () => this.preSelecionar(t),
+      error: () => (retomar ? this.aplicarRascunho(t, retomar) : this.preSelecionar(t)),
     });
   }
 
@@ -309,18 +490,21 @@ export class ContratoNovo implements OnInit {
     return this.selecionados().indexOf(a.id) + 1;
   }
 
-  protected cadastrarAnimal(dados: DadosDoAnimal): void {
+  protected cadastrarAnimal({ dados, foto }: AnimalPreenchido): void {
     const t = this.tutor();
     if (!t) {
       return;
     }
     this.erro.set(null);
     this.salvando.set(true);
-    this.tutores.cadastrarAnimal(t.id, dados).subscribe({
-      next: (novo) => {
+    this.tutores.cadastrarAnimalComFoto(t.id, dados, foto).subscribe({
+      next: ({ animal: novo, fotoSalva }) => {
         this.tutores.consultar(t.id).subscribe({
           next: (atualizado) => {
             this.salvando.set(false);
+            if (!fotoSalva) {
+              this.erro.set(`${novo.nome} foi cadastrado, mas a foto não foi salva. Coloque depois na ficha do tutor.`);
+            }
             this.tutor.set(atualizado);
             this.cadastrandoAnimal.set(false);
             this.selecionados.update((ids) => [...ids, novo.id]);
@@ -489,9 +673,41 @@ export class ContratoNovo implements OnInit {
       this.atualizarContrato(() => {
         this.etapa.set(6);
         this.carregarCobranca();
-        this.contratos.gateway().subscribe({ next: (g) => this.gateway.set(g), error: () => this.gateway.set(null) });
+        this.contratos.gateway().subscribe({
+          next: (g) => {
+            this.gateway.set(g);
+            this.carregarRecorrencia();
+          },
+          error: () => this.gateway.set(null),
+        });
+        this.acompanharPagamento();
       });
     }
+  }
+
+  /** No passo 6, consulta o gateway a cada 5 segundos: a tela avança sozinha quando o tutor paga. */
+  private acompanharPagamento(): void {
+    let recusaAvisada = false;
+    this.acompanhamento = merge(
+      timer(5000, 5000),
+      // Ao voltar para a tela, confere na hora: o navegador atrasa os relógios de abas escondidas.
+      fromEvent(window, 'focus'),
+      fromEvent(document, 'visibilitychange').pipe(filter(() => !document.hidden)),
+    )
+      .pipe(
+        filter(() => this.etapa() === 6 && !!this.gateway()?.recorrente && !this.salvando()),
+        exhaustMap(() => this.contratos.verificarPagamento(this.contrato()!.id).pipe(catchError(() => EMPTY))),
+        takeUntilDestroyed(this.destroyRef),
+      )
+      .subscribe((v) => {
+        if (v.pagamento === 'APROVADO') {
+          this.acompanhamento?.unsubscribe();
+          this.atualizar();
+        } else if (v.pagamento === 'RECUSADO' && !recusaAvisada) {
+          recusaAvisada = true;
+          this.erro.set('Pagamento recusado.');
+        }
+      });
   }
 
   private atualizarContrato(depois?: () => void): void {
@@ -531,6 +747,15 @@ export class ContratoNovo implements OnInit {
 
   // ----- 6. pagamento -----
 
+  private carregarRecorrencia(): void {
+    const c = this.contrato();
+    if (!c || !this.gateway()?.recorrente) {
+      return;
+    }
+    // 204: o contrato ainda não tem link de pagamento.
+    this.contratos.recorrencia(c.id).subscribe({ next: (r) => this.recorrencia.set(r), error: () => this.recorrencia.set(null) });
+  }
+
   private carregarCobranca(): void {
     const c = this.contrato();
     if (!c) {
@@ -569,10 +794,12 @@ export class ContratoNovo implements OnInit {
       return;
     }
     this.erro.set(null);
+    this.aviso.set(null);
     this.contratos.consultar(c.id).subscribe({
       next: (d) => {
         this.contrato.set(d.contrato);
         this.carregarCobranca();
+        this.carregarRecorrencia();
         if (d.contrato.situacao === 'ATIVO') {
           this.etapa.set(7);
         } else {
@@ -594,6 +821,8 @@ export class ContratoNovo implements OnInit {
     this.contrato.set(null);
     this.assinatura.set(null);
     this.cobranca.set(null);
+    this.recorrencia.set(undefined);
+    this.retomada.set(false);
     this.cadastrandoAnimal.set(false);
     this.erro.set(null);
     this.aviso.set(null);

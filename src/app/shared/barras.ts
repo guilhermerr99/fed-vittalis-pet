@@ -54,8 +54,8 @@ export interface BarraDoGrafico {
     .haste {
       display: block;
       min-height: 4px;
-      border-radius: 8px 8px 4px 4px;
-      background: linear-gradient(180deg, var(--grafico-topo, var(--brand)), var(--grafico-base, var(--brand)));
+      border-radius: 4px 4px 2px 2px;
+      background: var(--grafico-base, var(--brand));
       transform-origin: bottom;
       animation: crescer 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
       animation-delay: var(--atraso, 0ms);

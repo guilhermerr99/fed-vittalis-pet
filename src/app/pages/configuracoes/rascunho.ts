@@ -156,7 +156,7 @@ export function lerGerais(g: GeraisEmEdicao): { valor?: Parametros; erro?: strin
   const descontoTerceiro = Number(g.descontoTerceiro.replace(',', '.'));
 
   if (!especies.length) {
-    return { erro: 'Regras gerais: informe ao menos uma espécie aceita, separadas por vírgula.' };
+    return { erro: 'Regras gerais: marque ao menos um animal que pode contratar.' };
   }
   if (avisos == null) {
     return { erro: 'Regras gerais: os dias de aviso devem ser números separados por vírgula, por exemplo 0, 3, 7.' };

@@ -1,7 +1,7 @@
 <header class="ph">
   <div>
     <h1>Tutores e animais</h1>
-    <p>Busque por nome do tutor, nome do animal, CPF, telefone ou microchip.</p>
+    <p>Busque por tutor, animal, CPF, telefone ou microchip.</p>
   </div>
   <a routerLink="/tutores/novo" class="btn btn-primary"><app-icone nome="mais" [tamanho]="16" />Novo tutor</a>
 </header>
@@ -12,9 +12,8 @@
     <input id="busca" class="inp" type="search" [formControl]="busca" placeholder="Ex.: Maria, Thor, 529.982… ou (11) 91234…" autocomplete="off" />
   </div>
 
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
+  <app-aviso tipo="ok" [texto]="aviso()" />
 
   <div class="tbl">
     <table>
@@ -35,24 +34,24 @@
             </td>
             <td class="num">{{ t.cpfMascarado }}</td>
             <td>
-              @for (a of t.animais; track a.id) {
-                <span class="chip" [class.ok]="a.ativo">{{ a.nome }} · {{ especie(a.especie) }}</span>
-              } @empty {
-                <span class="muted">Nenhum animal</span>
-              }
+              <app-animais-da-linha [animais]="t.animais" [versao]="versao()" />
             </td>
-            <td class="dir"><a [routerLink]="['/tutores', t.id]" class="btn btn-ghost btn-sm">Abrir</a></td>
+            <td class="dir"><button type="button" class="btn btn-ghost btn-sm" aria-haspopup="dialog" (click)="abrir(t.id)">Abrir</button></td>
           </tr>
         } @empty {
           <tr>
             <td colspan="4" class="vazio">
-              {{ carregando() ? 'Carregando…' : busca.value ? 'Nenhum tutor encontrado para essa busca.' : 'Nenhum tutor cadastrado ainda.' }}
+              {{ carregando() ? 'Carregando…' : busca.value ? 'Nenhum tutor encontrado para essa busca.' : 'Nenhum tutor cadastrado.' }}
             </td>
           </tr>
         }
       </tbody>
     </table>
   </div>
+
+  @if (aberto(); as id) {
+    <app-tutor [tutorId]="id" (fechar)="fechou()" (mudou)="carregar()" (excluido)="saiu($event)" />
+  }
 
   <div class="row" style="justify-content: flex-end">
     <span class="muted">Página {{ pagina() + 1 }} de {{ totalDePaginas() }} · {{ dados()?.total ?? 0 }} tutores</span>

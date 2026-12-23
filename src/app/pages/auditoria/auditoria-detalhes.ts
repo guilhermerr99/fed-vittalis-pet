@@ -38,11 +38,13 @@ const CAMPOS: Record<string, string> = {
   de: 'De',
   para: 'Para',
   animais: 'Animais',
+  tutor: 'Tutor',
   mensalidadeTotalCentavos: 'Mensalidade total',
   estado: 'Resultado',
   motivo: 'Motivo',
   usosNoPeriodo: 'Usos no período',
   coparticipacaoPendente: 'Coparticipação pendente',
+  deuBaixa: 'Deu baixa na coparticipação',
   data: 'Dia',
   linksExpirados: 'Links expirados',
   suspensos: 'Contratos suspensos',
@@ -71,6 +73,7 @@ const ESTADOS: Record<string, string> = {
   LIBERADO_POR_EXCECAO: 'Liberado por exceção',
   EM_CARENCIA: 'Em carência',
   LIMITE_ESGOTADO: 'Limite esgotado',
+  INTERVALO_MINIMO: 'Intervalo mínimo entre usos',
   CONTRATO_INATIVO: 'Contrato sem cobertura',
   NAO_COBERTO: 'Não coberto',
 };
@@ -79,6 +82,7 @@ const MOTIVOS: Record<string, string> = {
   NENHUM: 'Nenhum',
   CONTRATO_INATIVO: 'Contrato sem cobertura',
   LIMITE_ANUAL_ESGOTADO: 'Limite anual esgotado',
+  INTERVALO_MINIMO_NAO_CUMPRIDO: 'Intervalo mínimo entre usos não cumprido',
   EM_CARENCIA: 'Em carência',
   CARENCIA_SUPERADA_POR_EXCECAO: 'Carência superada por exceção',
 };
@@ -99,6 +103,7 @@ export const PERFIS: Record<string, string> = {
   VETERINARIO: 'Veterinário',
   GESTAO: 'Gestão',
   ADMIN_TECNICO: 'Administrador técnico',
+  CLIENTE: 'Cliente',
 };
 
 const OBJETOS: Record<string, string> = {

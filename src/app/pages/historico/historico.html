@@ -1,0 +1,102 @@
+<header class="ph">
+  <div>
+    <h1>Histórico de atendimentos</h1>
+    <p>Todos os atendimentos da clínica, do mais recente para o mais antigo.</p>
+  </div>
+</header>
+
+<div class="stack">
+  <form class="filtros" [formGroup]="filtros" (submit)="$event.preventDefault()">
+    <div class="field busca">
+      <label for="busca">Buscar</label>
+      <input id="busca" class="inp" type="search" formControlName="busca" placeholder="Nome do animal, tutor ou CPF" autocomplete="off" />
+    </div>
+    <div class="field">
+      <label for="de">De</label>
+      <app-campo-data inputId="de" formControlName="de" />
+    </div>
+    <div class="field">
+      <label for="ate">Até</label>
+      <app-campo-data inputId="ate" formControlName="ate" />
+    </div>
+    <div class="field">
+      <label for="situacao">Situação</label>
+      <select id="situacao" class="inp" formControlName="situacao">
+        <option value="">Todas</option>
+        <option value="AUTORIZADO">Autorizado</option>
+        <option value="CONCLUIDO">Concluído</option>
+        <option value="CANCELADO">Cancelado</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="coparticipacao">Coparticipação</label>
+      <select id="coparticipacao" class="inp" formControlName="coparticipacao">
+        <option value="">Todas</option>
+        <option value="pendente">Só pendentes</option>
+      </select>
+    </div>
+    @if (filtrando()) {
+      <button type="button" class="btn btn-ghost" (click)="limpar()">Limpar</button>
+    }
+  </form>
+
+  <app-aviso tipo="erro" [texto]="erro()" />
+
+  <div class="tbl">
+    <table>
+      <thead>
+        <tr>
+          <th>Animal</th>
+          <th>Procedimento</th>
+          <th>Data</th>
+          <th>Situação</th>
+          <th><span class="sr">Abrir</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (a of dados()?.itens ?? []; track a.id) {
+          <tr>
+            <td>
+              <div class="pet">
+                <app-foto-do-animal style="--lado: 50px" [animalId]="a.animalId" [nome]="a.animalNome ?? '?'" />
+                <div>
+                  <b>{{ a.animalNome ?? '—' }}</b>
+                  @if (a.tutorNome) {
+                    <div class="tutor">{{ a.tutorNome }}</div>
+                  }
+                </div>
+              </div>
+            </td>
+            <td>{{ a.procedimentoNome }}</td>
+            <td class="num">{{ a.data | date: 'dd/MM/yyyy' }}</td>
+            <td>
+              <span [class]="'chip ' + classe(a.situacao)">{{ a.situacaoRotulo }}</span>
+              @if (a.coparticipacaoPendente) {
+                <div class="pendente">Pagamento pendente</div>
+              }
+            </td>
+            <td class="dir">
+              <button type="button" class="btn btn-ghost btn-sm" [attr.aria-label]="'Abrir o atendimento de ' + (a.animalNome ?? '')" (click)="aberto.set(a)">Abrir</button>
+            </td>
+          </tr>
+        } @empty {
+          <tr>
+            <td colspan="5" class="vazio">
+              {{ carregando() ? 'Carregando…' : erro() ? 'Não foi possível carregar o histórico.' : filtrando() ? 'Nenhum atendimento com esses filtros.' : 'Nenhum atendimento ainda.' }}
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <div class="row" style="justify-content: flex-end">
+    <span class="muted">Página {{ pagina() + 1 }} de {{ totalDePaginas() }} · {{ dados()?.total ?? 0 }} {{ dados()?.total === 1 ? 'atendimento' : 'atendimentos' }}</span>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="irPara(-1)" [disabled]="pagina() === 0">Anterior</button>
+    <button type="button" class="btn btn-ghost btn-sm" (click)="irPara(1)" [disabled]="pagina() + 1 >= totalDePaginas()">Próxima</button>
+  </div>
+</div>
+
+@if (aberto(); as linha) {
+  <app-detalhe-do-atendimento [linha]="linha" (fechar)="aberto.set(null)" />
+}

@@ -11,6 +11,7 @@ describe('Login', () => {
 
   beforeEach(async () => {
     sessionStorage.clear();
+    localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [Login],
       providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],

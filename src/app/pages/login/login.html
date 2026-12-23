@@ -1,15 +1,13 @@
 <main class="tela">
   <section class="vitrine" aria-hidden="false">
-    <span class="orbe um"></span>
-    <span class="orbe dois"></span>
     <div class="vitrine-conteudo">
       <div class="texto">
         <h2>Saúde pet com regras claras.</h2>
-        <p>Contratos, coberturas e atendimentos num só lugar: a clínica trabalha com segurança e o tutor sabe exatamente o que tem direito.</p>
+        <p>Gestão de contratos, coberturas e atendimentos.</p>
         <ul>
-          <li><span class="visto"><app-icone nome="visto" [tamanho]="14" /></span>Cobertura e carência conferidas na hora do atendimento</li>
-          <li><span class="visto"><app-icone nome="visto" [tamanho]="14" /></span>Contratos e cobranças acompanhados em tempo real</li>
-          <li><span class="visto"><app-icone nome="visto" [tamanho]="14" /></span>Cada ação registrada, com quem fez e quando</li>
+          <li><span class="visto"><app-icone nome="visto" [tamanho]="14" /></span>Cobertura verificada no atendimento</li>
+          <li><span class="visto"><app-icone nome="visto" [tamanho]="14" /></span>Contratos e cobranças em tempo real</li>
+          <li><span class="visto"><app-icone nome="visto" [tamanho]="14" /></span>Ações registradas em auditoria</li>
         </ul>
       </div>
       <small class="assinatura">Clínica Reino Animal</small>
@@ -21,7 +19,7 @@
       <img class="logo-form" src="logo.webp" alt="Vittalis Pet, plano de saúde" />
       <div>
         <h1>Entrar</h1>
-        <p class="sub">Use o e-mail e a senha da clínica.</p>
+        <p class="sub">Acesse com seu e-mail e senha.</p>
       </div>
 
       <div class="field">
@@ -45,13 +43,12 @@
         }
       </div>
 
-      @if (erro(); as mensagem) {
-        <p class="alert" role="alert">{{ mensagem }}</p>
-      }
+      <app-aviso tipo="erro" [texto]="erro()" />
 
       <button type="submit" class="btn btn-primary btn-block" [disabled]="enviando()">
         {{ enviando() ? 'Entrando…' : 'Entrar' }}
       </button>
+      <a class="link-acao centrado" routerLink="/esqueci-senha">Esqueci a senha <app-icone nome="seta" [tamanho]="14" /></a>
     </form>
   </section>
 </main>

@@ -5,7 +5,7 @@
       @if (auth.usuario()?.deveTrocarSenha) {
         <p class="sub">Sua senha é provisória. Defina uma nova para continuar.</p>
       } @else {
-        <p class="sub">Depois de alterar, você entra novamente com a nova senha.</p>
+        <p class="sub">Será necessário entrar novamente.</p>
       }
     </div>
 
@@ -26,9 +26,7 @@
       }
     </div>
 
-    @if (erro(); as mensagem) {
-      <p class="alert" role="alert">{{ mensagem }}</p>
-    }
+    <app-aviso tipo="erro" [texto]="erro()" />
 
     <button type="submit" class="btn btn-primary btn-block" [disabled]="enviando()">
       {{ enviando() ? 'Salvando…' : 'Alterar senha' }}

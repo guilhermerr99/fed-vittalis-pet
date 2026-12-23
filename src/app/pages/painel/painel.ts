@@ -1,3 +1,4 @@
+import { AvaliacoesDosClientes } from './avaliacoes-dos-clientes';
 import { DatePipe } from '@angular/common';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -7,13 +8,14 @@ import { Numero } from '../../shared/numero';
 import { classeDaSituacao } from '../contratos/contratos.service';
 import { mensagemDeErro } from '../login/login';
 import { Painel, PainelService } from './painel.service';
+import { Aviso } from '../../shared/aviso';
 
 type PeriodoDasVendas = 'dia' | 'mes';
 
 /** Painel da gestão: o negócio em números, dois gráficos de seis meses e o que pede atenção. */
 @Component({
   selector: 'app-painel',
-  imports: [RouterLink, DatePipe, ReaisPipe, Numero, Barras],
+  imports: [AvaliacoesDosClientes, RouterLink, DatePipe, ReaisPipe, Numero, Barras, Aviso],
   templateUrl: './painel.html',
   styleUrl: './painel.scss',
 })
@@ -34,6 +36,20 @@ export class PainelDaGestao implements OnInit {
     return lista.map((p) => ({ rotulo: p.rotulo, valor: p.valorCentavos }));
   });
   protected readonly maiorVendedor = computed(() => Math.max(1, ...(this.painel()?.vendas?.porPessoaNoMes ?? []).map((p) => p.valorCentavos)));
+
+  /** Líquido e taxas das mensalidades pagas no mês; nulos quando o pagamento não informou o líquido. */
+  protected readonly doMes = computed(() => {
+    const r = this.painel()?.recebimentosPorMes.at(-1);
+    if (!r?.brutoCentavos) {
+      return { liquido: 0, taxa: 0, percentual: '', semLiquido: 0 };
+    }
+    if (!r.liquidoCentavos) {
+      return { liquido: null, taxa: null, percentual: '', semLiquido: r.semLiquidoCentavos };
+    }
+    const comLiquido = r.brutoCentavos - r.semLiquidoCentavos;
+    const taxa = comLiquido - r.liquidoCentavos;
+    return { liquido: r.liquidoCentavos, taxa, percentual: ((taxa / comLiquido) * 100).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }), semLiquido: r.semLiquidoCentavos };
+  });
 
   protected readonly totalDeContratos = computed(() => (this.painel()?.contratosPorSituacao ?? []).reduce((s, f) => s + f.valor, 0));
   protected readonly comContratos = computed(() => (this.painel()?.contratosPorSituacao ?? []).filter((f) => f.valor > 0));

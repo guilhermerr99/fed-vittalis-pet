@@ -14,6 +14,8 @@ import {
   VersaoDoModelo,
 } from './configuracoes.service';
 import { criarEditor } from './editor-do-contrato';
+import { Aviso } from '../../shared/aviso';
+import { Paginacao, paginar } from '../../shared/paginacao';
 
 /** Cores do texto: poucas e sóbrias, que imprimem bem. Valor vazio volta à cor do contrato. */
 export const CORES = [
@@ -36,7 +38,7 @@ const IMAGEM_MAXIMA_BYTES = 800 * 1024;
  */
 @Component({
   selector: 'app-contrato-modelo',
-  imports: [DatePipe],
+  imports: [DatePipe, Aviso, Paginacao],
   templateUrl: './contrato-modelo.html',
 })
 export class ModeloDoContratoPagina implements OnInit, AfterViewInit {
@@ -52,6 +54,7 @@ export class ModeloDoContratoPagina implements OnInit, AfterViewInit {
 
   protected readonly variaveis = signal<VariavelDoContrato[]>([]);
   protected readonly versoes = signal<VersaoDoModelo[]>([]);
+  protected readonly pagVersoes = paginar(this.versoes);
   /** O que está publicado hoje (versão 0 é o padrão do sistema). */
   protected readonly vigente = signal<ModeloDoContrato | null>(null);
 
@@ -275,7 +278,7 @@ export class ModeloDoContratoPagina implements OnInit, AfterViewInit {
       return;
     }
     if (arquivo.size > IMAGEM_MAXIMA_BYTES) {
-      this.erro.set(`A imagem passa de ${IMAGEM_MAXIMA_BYTES / 1024} KB. Use uma menor.`);
+      this.erro.set(`A imagem excede ${IMAGEM_MAXIMA_BYTES / 1024} KB.`);
       return;
     }
     this.erro.set(null);
@@ -298,7 +301,7 @@ export class ModeloDoContratoPagina implements OnInit, AfterViewInit {
     this.api.versaoDoModelo(versao).subscribe({
       next: (m) => {
         this.carregar(m);
-        this.aviso.set(`Versão ${versao} carregada no editor. Ela só vale depois de publicar.`);
+        this.aviso.set(`Versão ${versao} carregada. Publique para aplicar.`);
       },
       error: (e: unknown) => this.erro.set(mensagemDeErro(e)),
     });
@@ -318,7 +321,7 @@ export class ModeloDoContratoPagina implements OnInit, AfterViewInit {
   private entrada(): EntradaDoModelo | null {
     const e = this.editor;
     if (!e || e.isEmpty) {
-      this.erro.set('O contrato está vazio. Escreva o texto antes de continuar.');
+      this.erro.set('O contrato está vazio.');
       return null;
     }
     this.erro.set(null);
@@ -349,8 +352,8 @@ export class ModeloDoContratoPagina implements OnInit, AfterViewInit {
         this.carregarVersoes();
         this.aviso.set(
           mudou
-            ? `Versão ${m.versao} publicada. Vale para os próximos contratos enviados para assinatura; os que já foram enviados não mudam.`
-            : `Nada mudou: a versão ${m.versao} continua valendo.`,
+            ? `Versão ${m.versao} publicada para os próximos contratos.`
+            : `Sem alterações. Versão ${m.versao} mantida.`,
         );
       },
       error: (err: unknown) => {

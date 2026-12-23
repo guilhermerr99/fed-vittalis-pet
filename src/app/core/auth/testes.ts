@@ -18,7 +18,6 @@ export function sessaoDeTeste(perfil: Usuario['perfil'] = 'VETERINARIO', sufixo 
   return {
     tokenAcesso: `acesso-${sufixo}`,
     acessoExpiraEm: '2026-11-16T10:30:00Z',
-    tokenRenovacao: `renovacao-${sufixo}`,
     renovacaoExpiraEm: '2026-11-16T18:00:00Z',
     usuario: usuarioDeTeste(perfil, extra),
   };

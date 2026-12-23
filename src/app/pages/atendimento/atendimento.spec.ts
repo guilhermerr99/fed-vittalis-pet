@@ -61,6 +61,23 @@ const ficha = (extra: Record<string, unknown> = {}) => ({
   ...extra,
 });
 
+describe('carteirinha lida pelo leitor USB', () => {
+  it('o código digitado no campo de busca abre o animal, sem buscar cliente por ele', async () => {
+    const http = configurar({});
+    const f = TestBed.createComponent(TelaDeAtendimento);
+    f.detectChanges();
+    await new Promise((r) => setTimeout(r, 30));
+
+    const campo = f.nativeElement.querySelector('#busca') as HTMLInputElement;
+    campo.value = 'VP3F2A1B4C5D6E4F708A9B0C1D2E3F4A5B';
+    campo.dispatchEvent(new Event('input'));
+    await new Promise((r) => setTimeout(r, 400));
+
+    http.expectOne('/api/atendimentos/animal/3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b');
+    expect(http.match((r) => r.url.includes('VP3F2A') || (r.params.get('busca') ?? '').startsWith('VP'))).toEqual([]);
+  });
+});
+
 function configurar(params: Record<string, string>, query: Record<string, string> = {}) {
   TestBed.configureTestingModule({
     providers: [
@@ -207,11 +224,11 @@ describe('Atendimento', () => {
 
   it('ao retomar um atendimento em aberto, avisa e oferece voltar à lista', () => {
     const { fixture, el } = abrir(ficha({ abertos: [atendimento()] }));
-    expect(el.textContent).toContain('já tem um atendimento em andamento');
+    expect(el.textContent).toContain('possui um atendimento em andamento');
     botao(el, 'Voltar à lista').click();
     fixture.detectChanges();
     expect(etapaAtual(el)).toContain('1. Chegada');
-    expect(el.textContent).not.toContain('já tem um atendimento em andamento');
+    expect(el.textContent).not.toContain('possui um atendimento em andamento');
   });
 
   it('o aviso de retomada não aparece logo depois de autorizar', () => {
@@ -223,7 +240,7 @@ describe('Atendimento', () => {
     ctrl.expectOne('/api/atendimentos/animal/a1').flush(ficha({ abertos: [atendimento()] }));
     fixture.detectChanges();
     expect(etapaAtual(el)).toContain('4. Atendimento');
-    expect(el.textContent).not.toContain('já tem um atendimento em andamento');
+    expect(el.textContent).not.toContain('possui um atendimento em andamento');
   });
 
   it('concluir com coparticipação pede para informar se foi paga', () => {
@@ -236,7 +253,7 @@ describe('Atendimento', () => {
     botao(el, 'Concluir atendimento').click();
     fixture.detectChanges();
     ctrl.expectNone('/api/atendimentos/at1/concluir');
-    expect(el.textContent).toContain('Informe se a coparticipação foi paga');
+    expect(el.textContent).toContain('Selecione uma opção');
 
     (el.querySelectorAll<HTMLInputElement>('input[name=copart]')[1]).click();
     fixture.detectChanges();
@@ -276,12 +293,12 @@ describe('Atendimento', () => {
     fixture.detectChanges();
     botao(el, 'Pedir exceção').click();
     fixture.detectChanges();
-    expect(el.textContent).toContain('Pedir exceção de carência: Castração');
+    expect(el.textContent).toContain('Exceção de carência: Castração');
 
     botao(el, 'Solicitar exceção').click();
     fixture.detectChanges();
     ctrl.expectNone('/api/excecoes');
-    expect(el.textContent).toContain('pelo menos 10 caracteres');
+    expect(el.textContent).toContain('mínimo de 10 caracteres');
 
     const campo = el.querySelector('#justificativa') as HTMLTextAreaElement;
     campo.value = 'Animal com dor intensa, tutor sem condição de esperar.';
@@ -296,7 +313,7 @@ describe('Atendimento', () => {
 
   it('animal sem contrato oferece a contratação e não deixa selecionar procedimento', () => {
     const { el } = abrir(ficha({ contrato: null, procedimentos: [] }));
-    expect(el.textContent).toContain('não tem contrato em andamento');
+    expect(el.textContent).toContain('não possui contrato em andamento');
     expect(el.textContent).toContain('Contratar plano');
     expect(botao(el, 'Selecionar procedimento').disabled).toBe(true);
   });
@@ -337,7 +354,7 @@ describe('Atendimento', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Cadastre este atendimento no SimplesVet');
 
-    botao(el, 'Cadastrei').click();
+    botao(el, 'Confirmar cadastro').click();
     ctrl.expectOne('/api/atendimentos/at1/simples-vet').flush(atendimento({ ...concluido, lancadoSimplesVet: true }));
     ctrl.expectOne('/api/atendimentos/animal/a1').flush(
       ficha({
@@ -345,10 +362,10 @@ describe('Atendimento', () => {
       }),
     );
     fixture.detectChanges();
-    expect(el.textContent).toContain('marcado como cadastrado no SimplesVet');
+    expect(el.textContent).toContain('Cadastro no SimplesVet confirmado');
     expect(el.textContent).toContain('Cadastrado no SimplesVet');
     expect(el.textContent).toContain('vet@clinica.com');
-    expect(botao(el, 'Cadastrei')).toBeUndefined();
+    expect(botao(el, 'Confirmar cadastro')).toBeUndefined();
   });
 
   it('atendimento de dia anterior sem cadastro no SimplesVet continua avisando', () => {
@@ -356,13 +373,95 @@ describe('Atendimento', () => {
       ficha({ recentes: [atendimento({ situacao: 'CONCLUIDO', situacaoRotulo: 'Concluído', data: '2026-11-10', coparticipacaoCentavos: 0 })] }),
     );
     expect(el.textContent).toContain('Falta cadastrar no SimplesVet');
-    botao(el, 'Cadastrei').click();
+    botao(el, 'Confirmar cadastro').click();
     ctrl.expectOne('/api/atendimentos/at1/simples-vet').flush(atendimento({ lancadoSimplesVet: true }));
     ctrl.expectOne('/api/atendimentos/animal/a1').flush(
       ficha({ recentes: [atendimento({ situacao: 'CONCLUIDO', data: '2026-11-10', coparticipacaoCentavos: 0, lancadoSimplesVet: true })] }),
     );
     fixture.detectChanges();
     expect(el.textContent).not.toContain('Falta cadastrar no SimplesVet');
+  });
+});
+
+describe('Atendimento: retomar de onde parou', () => {
+  beforeEach(() => localStorage.clear());
+
+  const etapaAtual = (el: HTMLElement) => el.querySelector('.passos .atual')?.textContent?.trim();
+  const botao = (el: HTMLElement, texto: string) =>
+    Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim().startsWith(texto)) as HTMLButtonElement;
+
+  function entrar(query: Record<string, string> = {}) {
+    const ctrl = configurar({}, query);
+    const auth = TestBed.inject(AuthService);
+    auth.entrar('a@b.com', 's').subscribe();
+    ctrl.expectOne('/api/auth/login').flush(sessaoDeTeste('VETERINARIO'));
+    return { ctrl, chave: `vittalis.atendimento.${auth.usuario()!.id}` };
+  }
+
+  function reabrir(rascunho: Record<string, unknown>) {
+    const { ctrl, chave } = entrar();
+    localStorage.setItem(chave, JSON.stringify({ salvoEm: Date.now(), marcados: [], ...rascunho }));
+    const fixture = TestBed.createComponent(TelaDeAtendimento);
+    fixture.detectChanges();
+    return { ctrl, chave, fixture, el: fixture.nativeElement as HTMLElement };
+  }
+
+  it('guarda só códigos do ponto em que está, assim que abre o animal', () => {
+    const { ctrl, chave } = entrar({ animal: 'a1' });
+    const fixture = TestBed.createComponent(TelaDeAtendimento);
+    fixture.detectChanges();
+    ctrl.expectOne('/api/atendimentos/animal/a1').flush(ficha());
+    fixture.detectChanges();
+    expect(JSON.parse(localStorage.getItem(chave)!)).toMatchObject({ animalId: 'a1', etapa: 2, marcados: [] });
+    expect(localStorage.getItem(chave)).not.toContain('Thor');
+    expect(localStorage.getItem(chave)).not.toContain('Maria');
+  });
+
+  it('recarregar na autorização volta para a autorização, com o procedimento ainda marcado', () => {
+    const { ctrl, chave, fixture, el } = reabrir({ animalId: 'a1', etapa: 3, marcados: ['p1'] });
+    ctrl.expectOne('/api/atendimentos/animal/a1').flush(ficha());
+    fixture.detectChanges();
+    expect(etapaAtual(el)).toContain('3. Autorização');
+    expect(botao(el, 'Autorizar e iniciar').disabled).toBe(false);
+    expect(el.querySelector('.notificacao.info')?.textContent).toContain('Atendimento retomado');
+    expect(el.textContent).toContain('Continuamos de onde você parou.');
+    fixture.detectChanges();
+    expect(JSON.parse(localStorage.getItem(chave)!)).toMatchObject({ animalId: 'a1', etapa: 3, marcados: ['p1'] });
+  });
+
+  it('procedimento que saiu da ficha não volta marcado', () => {
+    const { ctrl, fixture, el } = reabrir({ animalId: 'a1', etapa: 3, marcados: ['p9'] });
+    ctrl.expectOne('/api/atendimentos/animal/a1').flush(ficha());
+    fixture.detectChanges();
+    expect(etapaAtual(el)).toContain('3. Autorização');
+    expect(botao(el, 'Autorizar e iniciar').disabled).toBe(true);
+  });
+
+  it('se o atendimento já está em aberto, volta direto para ele', () => {
+    const { ctrl, fixture, el } = reabrir({ animalId: 'a1', etapa: 2 });
+    ctrl.expectOne('/api/atendimentos/animal/a1').flush(ficha({ abertos: [atendimento()] }));
+    fixture.detectChanges();
+    expect(etapaAtual(el)).toContain('4. Atendimento');
+  });
+
+  it('"Começar do zero" volta para a lista e esquece o ponto', () => {
+    const { ctrl, chave, fixture, el } = reabrir({ animalId: 'a1', etapa: 2 });
+    ctrl.expectOne('/api/atendimentos/animal/a1').flush(ficha());
+    fixture.detectChanges();
+    botao(el, 'Começar do zero').click();
+    fixture.detectChanges();
+    expect(etapaAtual(el)).toContain('1. Chegada');
+    expect(el.textContent).not.toContain('Atendimento retomado');
+    fixture.detectChanges();
+    expect(localStorage.getItem(chave)).toBeNull();
+  });
+
+  it('ponto guardado há mais de um dia é ignorado', () => {
+    const { ctrl, chave, fixture, el } = reabrir({ animalId: 'a1', etapa: 3, salvoEm: Date.now() - 25 * 60 * 60 * 1000 });
+    ctrl.expectNone('/api/atendimentos/animal/a1');
+    fixture.detectChanges();
+    expect(etapaAtual(el)).toContain('1. Chegada');
+    expect(localStorage.getItem(chave)).toBeNull();
   });
 });
 
@@ -405,7 +504,7 @@ describe('Exceções de carência', () => {
     aprovar();
     fixture.detectChanges();
     ctrl.expectNone('/api/excecoes/e1/aprovar');
-    expect(el.textContent).toContain('Informe o motivo');
+    expect(el.textContent).toContain('Obrigatório para aprovar ou recusar');
 
     const campo = el.querySelector('#motivo') as HTMLTextAreaElement;
     campo.value = 'Urgência confirmada';

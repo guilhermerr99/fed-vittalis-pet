@@ -7,11 +7,12 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AtendimentoService, Excecao, SITUACOES_DA_EXCECAO, classeDaExcecao } from '../atendimento/atendimento.service';
 import { mensagemDeErro } from '../login/login';
 import { Pagina } from '../tutores/tutores.service';
+import { Aviso } from '../../shared/aviso';
 
 /** Relatório das exceções de carência. A gestão aprova ou recusa; quem solicitou não decide sobre a própria. */
 @Component({
   selector: 'app-excecoes',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe],
+  imports: [ReactiveFormsModule, RouterLink, DatePipe, Aviso],
   templateUrl: './excecoes.html',
 })
 export class Excecoes implements OnInit {
@@ -80,7 +81,7 @@ export class Excecoes implements OnInit {
       next: () => {
         this.salvando.set(false);
         this.analisando.set(null);
-        this.aviso.set(aprovar ? 'Exceção aprovada. O veterinário já pode autorizar o procedimento.' : 'Exceção recusada.');
+        this.aviso.set(aprovar ? 'Exceção aprovada.' : 'Exceção recusada.');
         this.carregar();
       },
       error: (erro: unknown) => {

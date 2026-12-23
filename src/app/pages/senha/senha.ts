@@ -2,11 +2,12 @@ import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
+import { Aviso } from '../../shared/aviso';
 import { mensagemDeErro } from '../login/login';
 
 @Component({
   selector: 'app-senha',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, Aviso],
   templateUrl: './senha.html',
   styleUrl: './senha.scss',
 })

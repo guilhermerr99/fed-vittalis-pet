@@ -1,24 +1,20 @@
 <header class="ph">
   <div>
     <h1>Importar cobertura</h1>
-    <p>Atualize a cobertura de vários planos de uma vez com uma planilha. Para mudanças do dia a dia, use a tela Planos e coberturas.</p>
+    <p>Atualize a cobertura de vários planos por planilha.</p>
   </div>
   <a class="btn btn-ghost" routerLink="/configuracoes/planos"><app-icone nome="setaEsq" [tamanho]="16" />Planos e coberturas</a>
 </header>
 
 <div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
-  @if (aviso(); as mensagem) {
-    <p class="alert ok" role="status">{{ mensagem }} <a routerLink="/configuracoes/planos">Ver na matriz</a></p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
+  <app-aviso tipo="ok" [texto]="aviso()"><a class="btn btn-ghost btn-sm" routerLink="/configuracoes/planos">Ver na matriz</a></app-aviso>
 
   <section class="card stack" aria-label="Importar planilha">
     <h2>1. Escolha a planilha</h2>
     <p class="muted">
       Colunas: plano, procedimento, carencia_dias, limite_anual, coparticipacao_reais e, opcionalmente, intervalo_minimo_dias.
-      Primeiro mostramos o que mudaria; nada é gravado até você aplicar. Se houver qualquer erro, nada é alterado.
+      Nada é gravado antes da confirmação.
     </p>
     <div class="row">
       <button type="button" class="btn btn-ghost btn-sm" (click)="baixarModelo()">Baixar modelo com os planos e procedimentos atuais</button>
@@ -27,13 +23,13 @@
       @if (nomeDoArquivo(); as nome) {
         <span class="muted">{{ nome }}</span>
       }
-      <button type="button" class="btn btn-primary btn-sm" [disabled]="!nomeDoArquivo() || salvando()" (click)="gerarPrevia()">Ver o que mudaria</button>
+      <button type="button" class="btn btn-primary btn-sm" [disabled]="!nomeDoArquivo() || salvando()" (click)="gerarPrevia()">Pré-visualizar</button>
     </div>
   </section>
 
   @if (previa(); as p) {
-    <section class="card stack" aria-label="O que mudaria">
-      <h2>2. Confira e aplique</h2>
+    <section class="card stack" aria-label="Alterações">
+      <h2>2. Revisão</h2>
       <div class="row">
         <span class="chip ok">{{ p.novas }} novas</span>
         <span class="chip warn">{{ p.alteradas }} alteradas</span>
@@ -45,7 +41,7 @@
 
       @if (p.erros.length) {
         <div class="alert" role="alert">
-          <b>Corrija a planilha antes de aplicar:</b>
+          <b>Erros na planilha:</b>
           <ul>
             @for (e of p.erros; track e.numero + e.mensagem) {
               <li>Linha {{ e.numero }}: {{ e.mensagem }}</li>
@@ -66,7 +62,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (i of p.itens; track i.linha) {
+              @for (i of pagPrevia.itens(); track i.linha) {
                 <tr>
                   <td class="num">{{ i.linha }}</td>
                   <td>{{ i.plano }}</td>
@@ -81,10 +77,11 @@
             </tbody>
           </table>
         </div>
+        <app-paginacao [de]="pagPrevia" rotulo="linhas" />
         <div class="row" style="justify-content: flex-end">
           <div class="field" style="min-width: 220px">
             <label for="vigencia">Vale a partir de (opcional)</label>
-            <input id="vigencia" class="inp sm" type="date" [value]="vigenciaDaImportacao()" (input)="mudarVigencia($event)" />
+            <app-campo-data inputId="vigencia" [valor]="vigenciaDaImportacao()" (valorChange)="vigenciaDaImportacao.set($event)" />
           </div>
           <button type="button" class="btn btn-primary" [disabled]="!podeAplicar() || salvando()" (click)="aplicar()">
             {{ salvando() ? 'Aplicando…' : 'Aplicar planilha' }}

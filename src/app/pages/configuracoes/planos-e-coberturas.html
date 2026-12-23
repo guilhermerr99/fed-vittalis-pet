@@ -1,18 +1,14 @@
 <header class="ph">
   <div>
     <h1>Planos e coberturas</h1>
-    <p>Monte tudo aqui. Nada vale até você revisar e aplicar, e dá para descartar o rascunho a qualquer momento.</p>
+    <p>As alterações valem somente após revisão e aplicação.</p>
   </div>
   <a class="btn btn-ghost" routerLink="/configuracoes/cobertura" title="Atualizar a cobertura de vários planos de uma vez, com uma planilha">Importar planilha</a>
 </header>
 
 <div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
-  @if (aviso(); as mensagem) {
-    <p class="alert ok" role="status">{{ mensagem }}</p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
+  <app-aviso tipo="ok" [texto]="aviso()" />
 
   <div class="abas" role="group" aria-label="Seções da configuração">
     <button type="button" [attr.aria-pressed]="aba() === 'cobertura'" (click)="irPara('cobertura')">Cobertura dos planos</button>
@@ -28,7 +24,7 @@
     <!-- ================= Cobertura dos planos ================= -->
     @if (aba() === 'cobertura') {
       <p class="muted" style="margin: 0">
-        Cada coluna é um plano e cada linha, um procedimento. Clique em um plano para mudar nome ou preço, ou em uma célula para mudar a cobertura.
+        Clique em um plano ou em uma célula para editar.
       </p>
       <div class="matriz-wrap">
         <table class="matriz">
@@ -86,13 +82,17 @@
                       <button
                         type="button"
                         class="celula"
-                        [class.coberto]="!!c"
+                        [class.coberto]="!!c && !semUsos(c)"
+                        [class.zerado]="semUsos(c)"
                         [class.mudou]="celulaMudou(plano.id, proc.id)"
                         [disabled]="!plano.ativo"
                         (click)="abrirCelula(plano.id, proc.id)"
                         [attr.aria-label]="(c ? 'Coberto' : 'Não coberto') + ': ' + proc.nome + ' no plano ' + plano.nome"
                       >
-                        @if (c) {
+                        @if (semUsos(c)) {
+                          <b>Sem usos</b>
+                          <span>Limite anual zero</span>
+                        } @else if (c) {
                           <b>{{ resumoDaCarencia(c) }}</b>
                           <span>{{ resumoDoUso(c) }}</span>
                         } @else {
@@ -106,18 +106,19 @@
               }
             } @empty {
               <tr>
-                <td [attr.colspan]="planos().length + 2" class="vazio">Cadastre procedimentos na aba Procedimentos para montar a cobertura.</td>
+                <td [attr.colspan]="planos().length + 2" class="vazio">Cadastre procedimentos para definir a cobertura.</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+      <app-paginacao [de]="pagMatriz" [sempre]="true" rotulo="procedimentos" />
     }
 
     <!-- ================= Procedimentos ================= -->
     @if (aba() === 'procedimentos') {
       <div class="row between">
-        <p class="muted" style="margin: 0">Os serviços da clínica. O preço particular entra no comparativo que o tutor vê no orçamento.</p>
+        <p class="muted" style="margin: 0">Serviços da clínica e preços particulares.</p>
         <button type="button" class="btn btn-primary" (click)="novoProcedimento()">Novo procedimento</button>
       </div>
       <div class="tbl">
@@ -133,7 +134,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (p of procedimentos(); track p.id) {
+            @for (p of pagProcedimentos.itens(); track p.id) {
               <tr [class.inativo]="!p.ativo">
                 <td>
                   <b>{{ p.nome }}</b>
@@ -151,12 +152,13 @@
               </tr>
             } @empty {
               <tr>
-                <td colspan="6" class="vazio">Nenhum procedimento ainda.</td>
+                <td colspan="6" class="vazio">Nenhum procedimento cadastrado.</td>
               </tr>
             }
           </tbody>
         </table>
       </div>
+      <app-paginacao [de]="pagProcedimentos" [sempre]="true" rotulo="procedimentos" />
     }
 
     <!-- ================= Regras gerais ================= -->
@@ -164,21 +166,27 @@
       @let g = rascunho()!.gerais;
       <section class="card stack">
         <h2>Animais aceitos e descontos</h2>
-        <div class="field">
-          <label for="g-especies">Espécies que podem contratar</label>
-          <input id="g-especies" class="inp" [value]="g.especies" (input)="mudarGeral('especies', $any($event.target).value)" placeholder="cao, gato" autocomplete="off" />
-          <small>Separe por vírgula, em minúsculas e sem acento (por exemplo: cao, gato).</small>
-        </div>
+        <fieldset class="escolhas">
+          <legend>Quais animais podem contratar?</legend>
+          <div>
+            @for (e of especiesParaMarcar(); track e) {
+              <label>
+                <input type="checkbox" [checked]="especiesAceitas().includes(e)" (change)="marcarEspecie(e, $any($event.target).checked)" />
+                {{ rotuloEspecie(e) }}
+              </label>
+            }
+          </div>
+        </fieldset>
         <div class="grade">
           <div class="field">
             <label for="g-desconto">Desconto do 2º animal (%)</label>
             <input id="g-desconto" class="inp" inputmode="decimal" [value]="g.desconto" (input)="mudarGeral('desconto', $any($event.target).value)" autocomplete="off" />
-            <small>Para contratos de dois animais. Use 0 se não houver.</small>
+            <small>Use 0 para não aplicar.</small>
           </div>
           <div class="field">
             <label for="g-terceiro">Desconto do 3º animal em diante (%)</label>
             <input id="g-terceiro" class="inp" inputmode="decimal" [value]="g.descontoTerceiro" (input)="mudarGeral('descontoTerceiro', $any($event.target).value)" autocomplete="off" />
-            <small>O primeiro animal paga o plano inteiro.</small>
+            <small>O primeiro animal paga o valor integral.</small>
           </div>
         </div>
       </section>
@@ -189,27 +197,40 @@
           <div class="field">
             <label for="g-suspensao">Suspender o contrato após (dias)</label>
             <input id="g-suspensao" class="inp" inputmode="numeric" [value]="g.suspensao" (input)="mudarGeral('suspensao', $any($event.target).value)" autocomplete="off" />
-            <small>Contrato suspenso não autoriza novos atendimentos.</small>
+            <small>Bloqueia novos atendimentos.</small>
           </div>
           <div class="field">
-            <label for="g-cancelamento">Cancelar automaticamente após (dias)</label>
-            <input id="g-cancelamento" class="inp" inputmode="numeric" [value]="g.cancelamento" (input)="mudarGeral('cancelamento', $any($event.target).value)" placeholder="Em branco = nunca" autocomplete="off" />
-            <small>Precisa ser maior que o prazo de suspensão.</small>
-          </div>
-          <div class="field">
-            <label for="g-avisos">Avisar o tutor nos dias</label>
-            <input id="g-avisos" class="inp" [value]="g.avisos" (input)="mudarGeral('avisos', $any($event.target).value)" placeholder="0, 3, 7" autocomplete="off" />
-            <small>Dias depois do vencimento em que o aviso é enviado.</small>
+            <label for="g-cancelamento">Se não pagar, cancelar o contrato sozinho?</label>
+            <select id="g-cancelamento" class="inp" (change)="mudarGeral('cancelamento', $any($event.target).value)">
+              <option value="" [selected]="!g.cancelamento">Não</option>
+              @for (d of prazosDeCancelamento(); track d) {
+                <option [value]="d" [selected]="g.cancelamento === '' + d">Sim, depois de {{ d }} dias</option>
+              }
+            </select>
+            <small>O prazo precisa ser maior que o de suspensão.</small>
           </div>
         </div>
+        <fieldset class="escolhas">
+          <legend>Quando avisar o tutor que a mensalidade atrasou?</legend>
+          <div>
+            @for (d of diasDeAviso(); track d) {
+              <label>
+                <input type="checkbox" [checked]="avisosMarcados().includes(d)" (change)="marcarAviso(d, $any($event.target).checked)" />
+                {{ d === 0 ? 'No dia do vencimento' : d === 1 ? '1 dia depois' : d + ' dias depois' }}
+              </label>
+            }
+          </div>
+        </fieldset>
       </section>
+
+      <app-regras-do-cliente />
+
+      <app-whatsapp-da-clinica />
 
       <section class="card stack" aria-label="Rotinas automáticas">
         <h2>Rotinas automáticas</h2>
         <p class="muted">
-          Todo dia, de madrugada, o sistema expira links de assinatura vencidos, suspende contratos em atraso e cancela os suspensos pelos prazos acima
-          (se definidos), renova contratos que completaram a vigência, encerra exceções de carência vencidas e gera a cobrança do mês dos contratos ativos.
-          Tudo fica na Auditoria como feito pelo sistema.
+          Executadas diariamente: links, suspensões, cancelamentos, renovações, exceções e cobranças.
         </p>
         <div class="row">
           <button type="button" class="btn btn-ghost" [disabled]="executando()" (click)="executarRotinas()">{{ executando() ? 'Executando…' : 'Executar agora' }}</button>
@@ -229,7 +250,7 @@
 @if (alteracoes() > 0 && !revisao()) {
   <div class="barra-de-rascunho" role="region" aria-label="Rascunho">
     <span>
-      <b>{{ alteracoes() }}</b> {{ alteracoes() === 1 ? 'alteração' : 'alterações' }} no rascunho. <span class="muted">Ainda não valem para ninguém.</span>
+      <b>{{ alteracoes() }}</b> {{ alteracoes() === 1 ? 'alteração' : 'alterações' }} no rascunho. <span class="muted">Ainda não aplicadas.</span>
     </span>
     <span class="acoes">
       <button type="button" class="btn btn-ghost" (click)="descartar()">Descartar</button>
@@ -260,25 +281,25 @@
               <button type="button" class="chip-botao" [class.ativa]="p.valor.carencia === '' + d" (click)="ajustar('carencia', '' + d)">{{ d === 0 ? 'Sem carência' : d + ' dias' }}</button>
             }
           </div>
-          <small>Quantos dias, depois que o contrato fica ativo, até o tutor poder usar.</small>
+          <small>Dias após a ativação do contrato.</small>
         </div>
         <div class="field">
           <label for="c-limite">Quantas vezes por ano</label>
           <input id="c-limite" class="inp" inputmode="numeric" [value]="p.valor.limite" (input)="ajustar('limite', $any($event.target).value)" autocomplete="off" />
-          <small>Limite de usos em 12 meses. 0 significa que ninguém poderá usar.</small>
+          <small>Usos em 12 meses.</small>
         </div>
         <div class="field">
           <label for="c-copart">Coparticipação (R$)</label>
           <input id="c-copart" class="inp" inputmode="decimal" [value]="p.valor.copart" (input)="ajustar('copart', $any($event.target).value)" placeholder="0,00" autocomplete="off" />
-          <small>Quanto o tutor paga a cada uso. Zero se o plano cobre tudo.</small>
+          <small>Valor pago pelo tutor por uso.</small>
         </div>
         <div class="field">
           <label for="c-intervalo">Intervalo mínimo entre usos (dias)</label>
           <input id="c-intervalo" class="inp" inputmode="numeric" [value]="p.valor.intervalo" (input)="ajustar('intervalo', $any($event.target).value)" placeholder="Em branco = sem intervalo" autocomplete="off" />
-          <small>Opcional. Por exemplo, 30 para não permitir dois usos no mesmo mês.</small>
+          <small>Opcional.</small>
         </div>
       } @else {
-        <p class="muted">Este plano não cobre {{ nomeDoProcedimento(p.procedimentoId) }}. O tutor paga o valor particular.</p>
+        <p class="muted">Não coberto. Cobrado como particular.</p>
       }
     }
 
@@ -294,9 +315,9 @@
         <label for="p-mensalidade">Mensalidade (R$)</label>
         <input id="p-mensalidade" class="inp" inputmode="decimal" [value]="p.valor.mensalidade" (input)="ajustar('mensalidade', $any($event.target).value)" placeholder="89,90" autocomplete="off" />
         @if (!p.valor.novo && contratosDoPlano(p.valor.id) > 0) {
-          <small>Vale para contratos novos. {{ contratosDoPlano(p.valor.id) }} {{ contratosDoPlano(p.valor.id) === 1 ? 'contrato em andamento mantém' : 'contratos em andamento mantêm' }} o valor que contrataram.</small>
+          <small>Vale para novos contratos. Os atuais mantêm o valor.</small>
         } @else {
-          <small>Vale para contratos novos.</small>
+          <small>Vale para novos contratos.</small>
         }
       </div>
       <div class="field">
@@ -323,7 +344,7 @@
           }
         </select>
         @if (p.copiarDe && !p.valor.novo) {
-          <small>Substitui a cobertura deste plano, no rascunho, pela do plano escolhido.</small>
+          <small>Substitui a cobertura atual no rascunho.</small>
         }
       </div>
       @if (!p.valor.novo) {
@@ -331,7 +352,7 @@
           <input type="checkbox" [checked]="p.valor.ativo" (change)="ajustar('ativo', $any($event.target).checked)" />
           <span>
             <b>Plano à venda</b>
-            <small>Desativado, deixa de ser oferecido. Quem já contratou continua normalmente.</small>
+            <small>Desativado, não é mais vendido. Contratos atuais permanecem.</small>
           </span>
         </label>
       }
@@ -353,27 +374,25 @@
             <option [value]="c"></option>
           }
         </datalist>
-        <small>Agrupa as linhas da matriz (consulta, vacina, exame, cirurgia…). Escolha uma existente ou digite uma nova.</small>
+        <small>Ex.: consulta, vacina, exame, cirurgia.</small>
       </div>
       <div class="field">
         <label for="x-preco">Preço particular (R$)</label>
         <input id="x-preco" class="inp" inputmode="decimal" [value]="p.valor.preco" (input)="ajustar('preco', $any($event.target).value)" placeholder="120,00" autocomplete="off" />
-        <small>Quanto a clínica cobra de quem não tem plano. Alimenta o comparativo do orçamento.</small>
+        <small>Valor cobrado sem plano.</small>
       </div>
       @if (!p.valor.novo) {
         <label class="interruptor">
           <input type="checkbox" [checked]="p.valor.ativo" (change)="ajustar('ativo', $any($event.target).checked)" />
           <span>
             <b>Procedimento ativo</b>
-            <small>Desativado, sai da matriz e deixa de ser oferecido. O histórico fica guardado.</small>
+            <small>Desativado, sai da tabela. O histórico é mantido.</small>
           </span>
         </label>
       }
     }
 
-    @if (erroDoPainel(); as mensagem) {
-      <p class="alert" role="alert">{{ mensagem }}</p>
-    }
+    <app-aviso tipo="erro" [texto]="erroDoPainel()" />
     <footer>
       @if (p.tipo !== 'celula' && p.valor.novo && noRascunho(p.valor.id)) {
         <button type="button" class="btn btn-ghost perigo" (click)="removerNovo()">Remover do rascunho</button>
@@ -391,12 +410,12 @@
   <aside class="painel-lateral largo" role="dialog" aria-modal="true" aria-label="Revisar alterações">
     <header>
       <h2>Revise antes de aplicar</h2>
-      <p class="muted">É isto que vai mudar. Se algo não estiver certo, volte e ajuste: nada foi gravado ainda.</p>
+      <p class="muted">Nada foi gravado ainda.</p>
     </header>
 
     @if (r.bloqueios.length) {
       <div class="alert" role="alert">
-        <b>Isto impede a aplicação:</b>
+        <b>Pendências:</b>
         <ul>
           @for (b of r.bloqueios; track b) {
             <li>{{ b }}</li>
@@ -407,7 +426,7 @@
 
     @if (r.avisos.length) {
       <div class="alert aviso-amarelo" role="status">
-        <b>Confira com atenção:</b>
+        <b>Atenção:</b>
         <ul>
           @for (a of r.avisos; track a) {
             <li>{{ a }}</li>
@@ -428,20 +447,20 @@
     }
 
     @if (!r.mudancas.length) {
-      <p class="muted">Não há nenhuma diferença em relação ao que já está valendo.</p>
+      <p class="muted">Nenhuma alteração.</p>
     }
 
     @if (temCobertura()) {
       <div class="field">
         <label for="vigencia">A nova cobertura vale a partir de</label>
-        <input id="vigencia" class="inp" type="date" [min]="hoje" [value]="vigencia() ?? hoje" (change)="mudarVigencia($any($event.target).value)" />
-        <small>Contratos já feitos mantêm a cobertura que tinham quando foram feitos. A nova vale para quem contratar a partir desta data.</small>
+        <app-campo-data inputId="vigencia" [min]="hoje" [valor]="vigencia() ?? hoje" (valorChange)="mudarVigencia($event)" />
+        <small>Contratos existentes mantêm a cobertura atual.</small>
       </div>
     }
 
     <footer>
       <span class="espaco"></span>
-      <button type="button" class="btn btn-ghost" (click)="voltarAoRascunho()">Voltar e ajustar</button>
+      <button type="button" class="btn btn-ghost" (click)="voltarAoRascunho()">Voltar</button>
       <button type="button" class="btn btn-primary" [disabled]="!r.podeAplicar || salvando()" (click)="aplicar()">
         {{ salvando() ? 'Aplicando…' : 'Aplicar tudo (' + r.mudancas.length + ')' }}
       </button>

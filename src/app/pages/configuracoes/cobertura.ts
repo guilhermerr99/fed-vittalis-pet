@@ -3,6 +3,9 @@ import { RouterLink } from '@angular/router';
 import { Icone } from '../../shared/icone';
 import { mensagemDeErro } from '../login/login';
 import { ConfiguracoesService, Plano, Previa, Procedimento } from './configuracoes.service';
+import { Aviso } from '../../shared/aviso';
+import { CampoData } from '../../shared/campo-data';
+import { Paginacao, paginar } from '../../shared/paginacao';
 
 /**
  * Importação da cobertura por planilha (CSV). Atalho para quem prefere Excel: primeiro mostra o que mudaria, linha a
@@ -10,7 +13,7 @@ import { ConfiguracoesService, Plano, Previa, Procedimento } from './configuraco
  */
 @Component({
   selector: 'app-cobertura',
-  imports: [RouterLink, Icone],
+  imports: [RouterLink, Icone, Aviso, Paginacao, CampoData],
   templateUrl: './cobertura.html',
 })
 export class Cobertura implements OnInit {
@@ -25,6 +28,7 @@ export class Cobertura implements OnInit {
   protected readonly csv = signal<string | null>(null);
   protected readonly nomeDoArquivo = signal<string | null>(null);
   protected readonly previa = signal<Previa | null>(null);
+  protected readonly pagPrevia = paginar(() => this.previa()?.itens ?? []);
   protected readonly vigenciaDaImportacao = signal('');
 
   ngOnInit(): void {
@@ -101,7 +105,7 @@ export class Cobertura implements OnInit {
         this.nomeDoArquivo.set(null);
         this.previa.set(null);
         this.vigenciaDaImportacao.set('');
-        this.aviso.set(`Planilha aplicada: ${p.novas} regras novas e ${p.alteradas} alteradas. ${p.iguais} já estavam iguais.`);
+        this.aviso.set(`Planilha aplicada: ${p.novas} novas, ${p.alteradas} alteradas, ${p.iguais} sem mudança.`);
       },
       error: (e: unknown) => {
         this.salvando.set(false);

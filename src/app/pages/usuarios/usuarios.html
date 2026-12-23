@@ -1,7 +1,7 @@
 <header class="ph">
   <div>
     <h1>Usuários da equipe</h1>
-    <p>Cadastre veterinários e gestores. A senha inicial é provisória e deve ser trocada no primeiro acesso.</p>
+    <p>A senha inicial deve ser trocada no primeiro acesso.</p>
   </div>
   @if (!formAberto()) {
     <button type="button" class="btn btn-primary" (click)="abrirFormulario()">Novo usuário</button>
@@ -9,12 +9,8 @@
 </header>
 
 <div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
-  @if (aviso(); as mensagem) {
-    <p class="alert ok" role="status">{{ mensagem }}</p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
+  <app-aviso tipo="ok" [texto]="aviso()" />
 
   @if (formAberto()) {
     <form class="card stack" [formGroup]="form" (ngSubmit)="criar()" novalidate>
@@ -71,13 +67,16 @@
         </tr>
       </thead>
       <tbody>
-        @for (u of usuarios(); track u.id) {
+        @for (u of lista.itens(); track u.id) {
           <tr>
             <td>
-              <b>{{ u.nome }}</b>
-              @if (souEu(u)) {
-                <span class="chip">você</span>
-              }
+              <span class="pessoa">
+                <app-foto-do-usuario [usuarioId]="u.id" [nome]="u.nome" />
+                <b>{{ u.nome }}</b>
+                @if (souEu(u)) {
+                  <span class="chip">você</span>
+                }
+              </span>
             </td>
             <td>{{ u.email }}</td>
             <td>{{ nomes[u.perfil] }}</td>
@@ -106,4 +105,6 @@
       </tbody>
     </table>
   </div>
+
+  <app-paginacao [de]="lista" [sempre]="true" rotulo="usuários" />
 </div>

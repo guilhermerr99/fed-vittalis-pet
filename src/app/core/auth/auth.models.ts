@@ -14,7 +14,7 @@ export interface Usuario {
 export interface Sessao {
   tokenAcesso: string;
   acessoExpiraEm: string;
-  tokenRenovacao: string;
+  /** O token de renovação não vem aqui: fica no cookie HttpOnly, que o JavaScript não lê. */
   renovacaoExpiraEm: string;
   usuario: Usuario;
 }

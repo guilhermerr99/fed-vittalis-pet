@@ -2,6 +2,9 @@
   @if (titulo() === null) {
     <h3>{{ animal() ? 'Alterar animal' : 'Novo animal' }}</h3>
   }
+  @if (!animal()) {
+    <app-escolher-foto [nome]="form.controls.nome.value" (escolhida)="foto.set($event)" />
+  }
   <div class="grade">
     <div class="field">
       <label for="an">Nome</label>
@@ -36,7 +39,7 @@
     </div>
     <div class="field">
       <label for="ad">Nascimento (aproximado, se não souber)</label>
-      <input id="ad" class="inp" type="date" formControlName="nascimento" [max]="hoje" />
+      <app-campo-data inputId="ad" formControlName="nascimento" [max]="hoje" />
       @if (form.controls.nascimento.touched && form.controls.nascimento.invalid) {
         <small class="erro">Informe a data de nascimento.</small>
       }

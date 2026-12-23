@@ -1,0 +1,676 @@
+<div class="cliente" [class.com-abas]="passo() === 'area'">
+  @switch (passo()) {
+    @case ('carregando') {
+      <p class="leve aguarde" role="status">Carregando…</p>
+    }
+
+    @case ('fora') {
+      <section class="porta">
+        <div class="topo">
+          <span class="placa"><img class="logo" src="logo.webp" alt="Vittalis Pet, plano de saúde" /></span>
+          <div class="chamada">
+            <h1>Não foi possível abrir</h1>
+            <p>Tente novamente em instantes.</p>
+          </div>
+        </div>
+        <div class="folha">
+          <button type="button" class="btn btn-primary btn-block" (click)="carregar()">Tentar novamente</button>
+        </div>
+      </section>
+    }
+
+    @case ('cpf') {
+      <form class="porta" (submit)="pedirCodigo($event)" novalidate>
+        <div class="topo">
+          <span class="placa"><img class="logo" src="logo.webp" alt="Vittalis Pet, plano de saúde" /></span>
+          <div class="chamada">
+            <h1>Acesse o seu plano</h1>
+            <p>Enviaremos um código de acesso por WhatsApp.</p>
+          </div>
+        </div>
+        <div class="folha">
+          <div class="field">
+            <label for="cpf">CPF</label>
+            <input
+              id="cpf"
+              class="inp"
+              inputmode="numeric"
+              autocomplete="off"
+              placeholder="000.000.000-00"
+              [value]="cpf()"
+              (input)="digitarCpf($event)"
+            />
+          </div>
+          <app-aviso tipo="erro" [texto]="erro()" />
+          <button type="submit" class="btn btn-primary btn-block" [disabled]="ocupado()">
+            {{ ocupado() ? 'Enviando…' : 'Receber código por WhatsApp' }}
+          </button>
+        </div>
+      </form>
+    }
+
+    @case ('codigo') {
+      <form class="porta" (submit)="entrar($event)" novalidate>
+        <div class="topo">
+          <button type="button" class="voltar" aria-label="Trocar o CPF" (click)="trocarCpf()">
+            <app-icone nome="setaEsq" />
+          </button>
+          <span class="placa"><img class="logo" src="logo.webp" alt="Vittalis Pet, plano de saúde" /></span>
+          <div class="chamada">
+            <h1>Informe o código</h1>
+            <p>Se o CPF {{ cpf() }} estiver cadastrado, o código foi enviado por WhatsApp. Válido por 10 minutos.</p>
+          </div>
+        </div>
+        <div class="folha">
+          <div class="field">
+            <label for="codigo">Código</label>
+            <input
+              id="codigo"
+              class="inp codigo"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              [value]="codigo()"
+              (input)="digitarCodigo($event)"
+            />
+          </div>
+          <app-aviso tipo="erro" [texto]="erro()" />
+          <app-aviso tipo="info" [texto]="aviso()" />
+          <button type="submit" class="btn btn-primary btn-block" [disabled]="ocupado()">
+            {{ ocupado() ? 'Aguarde…' : 'Entrar' }}
+          </button>
+          <button type="button" class="btn btn-ghost btn-block" (click)="pedirCodigo()" [disabled]="ocupado()">Reenviar código</button>
+        </div>
+      </form>
+    }
+
+    @case ('area') {
+      @if (painel(); as p) {
+        <main class="tela">
+          @switch (aba()) {
+            @case ('inicio') {
+              <header class="titulo ola">
+                <div>
+                  <h1 class="saudacao">{{ saudacao() }}, {{ primeiroNome(p.nome) }}</h1>
+                  <p class="sub">{{ atual() ? 'Carteirinha de ' + atual()!.pet.nome : 'Nenhum plano em andamento' }}</p>
+                </div>
+                <span class="eu" aria-hidden="true">{{ iniciais(p.nome) }}</span>
+              </header>
+            }
+            @case ('plano') {
+              <header class="titulo"><h1>Meu plano</h1></header>
+            }
+            @case ('pagamentos') {
+              <header class="titulo"><h1>Pagamentos</h1></header>
+            }
+            @case ('mais') {
+              <header class="titulo"><h1>Mais</h1></header>
+            }
+          }
+
+          @if ((aba() === 'plano' || aba() === 'pagamentos') && carteiras().length > 1) {
+            <div class="escolha-pet">
+              <div #pets class="pets" role="group" aria-label="Escolha o pet">
+                @for (c of carteiras(); track c.chave) {
+                  <button type="button" [attr.data-inicial]="inicial(c.pet.nome)" [class.com-foto]="c.pet.foto" [style.--foto]="c.pet.foto ? 'url(' + urlDaFoto(c.pet) + ')' : null" [attr.aria-pressed]="c.chave === atual()?.chave" (click)="escolher(c.chave)">{{ c.pet.nome }}</button>
+                }
+              </div>
+              <div class="pontos" role="group" aria-label="Passar os pets">
+                @for (c of carteiras(); track c.chave) {
+                  <button type="button" [attr.aria-label]="'Ver ' + c.pet.nome" [attr.aria-pressed]="c.chave === atual()?.chave" (click)="escolher(c.chave)"><i></i></button>
+                }
+              </div>
+            </div>
+          }
+
+          @switch (aba()) {
+            @case ('inicio') {
+              @if (atual(); as a) {
+                <div class="carrossel" [class.varias]="carteiras().length > 1">
+                  <div #trilho class="trilho" (scroll)="rolou()" (pointerdown)="soltarDestino()" (wheel)="soltarDestino()">
+                    @for (c of carteiras(); track c.chave) {
+                      <div class="carteirinha" [class.atual]="c.chave === a.chave">
+                        <div class="alto">
+                          <span class="marca">Vittalis Pet</span>
+                          <span class="selo">Plano {{ c.plano.nome }}</span>
+                        </div>
+                        <div class="bicho">
+                          <button type="button" class="avatar" [attr.aria-label]="(c.pet.foto ? 'Trocar a foto de ' : 'Colocar a foto de ') + c.pet.nome" (click)="fotografando.set(c.pet)">
+                            @if (urlDaFoto(c.pet); as foto) {
+                              <img [src]="foto" alt="" />
+                            } @else {
+                              {{ inicial(c.pet.nome) }}
+                            }
+                            <i aria-hidden="true"><app-icone nome="camera" [tamanho]="15" /></i>
+                          </button>
+                          <div>
+                            <h2>{{ c.pet.nome }}</h2>
+                            <span>{{ c.pet.raca || especie(c.pet) }} · Tutor: {{ primeiroNome(p.nome) }}</span>
+                          </div>
+                        </div>
+                        <div class="corpo">
+                          <dl>
+                            <div>
+                              <dt>Contrato</dt>
+                              <dd>{{ c.plano.numero }}</dd>
+                            </div>
+                            <div>
+                              <dt>Situação</dt>
+                              <dd class="situacao" [class.ativo]="c.plano.situacao === 'ATIVO'">{{ c.plano.situacaoRotulo }}</dd>
+                            </div>
+                            @if (c.plano.vigenciaFim) {
+                              <div>
+                                <dt>Válida até</dt>
+                                <dd>{{ data(c.plano.vigenciaFim) }}</dd>
+                              </div>
+                            }
+                            <div>
+                              <dt>Microchip</dt>
+                              <dd class="microchip">{{ c.pet.microchip || '—' }}</dd>
+                            </div>
+                          </dl>
+                          <button type="button" class="qr" [attr.aria-label]="'Ampliar o QR code da carteirinha de ' + c.pet.nome" (click)="abrirQr(c.chave)">
+                            <img [src]="qrs()[c.pet.id]" alt="" />
+                            <i aria-hidden="true"><app-icone nome="expandir" [tamanho]="14" /></i>
+                          </button>
+                        </div>
+                      </div>
+                    }
+                  </div>
+                  @if (carteiras().length > 1) {
+                    <div class="pontos" role="group" aria-label="Escolha a carteirinha">
+                      @for (c of carteiras(); track c.chave) {
+                        <button type="button" [attr.aria-label]="'Carteirinha de ' + c.pet.nome" [attr.aria-pressed]="c.chave === a.chave" (click)="irPara(c.chave)"><i></i></button>
+                      }
+                    </div>
+                  }
+                </div>
+
+                @if (qrAberto()) {
+                  <div class="qr-grande" role="dialog" aria-modal="true" aria-label="Código da carteirinha" (click)="qrAberto.set(false)">
+                    <div>
+                      <img [src]="qr()" [alt]="'QR code da carteirinha de ' + a.pet.nome" />
+                      <b>{{ a.pet.nome }}</b>
+                      <button type="button" class="btn btn-ghost btn-block">Fechar</button>
+                    </div>
+                  </div>
+                }
+
+                @if (agradecimento(); as recado) {
+                  <app-aviso tipo="ok" [texto]="recado" />
+                }
+                @if (paraAvaliar(); as uso) {
+                  @for (id of [uso.id]; track id) {
+                    <app-avaliar-atendimento [uso]="uso" [pet]="a.pet.nome" [quando]="data(uso.data)" (avaliado)="avaliou(uso.id, $event)" />
+                  }
+                }
+
+                @switch (a.plano.situacao) {
+                  @case ('AGUARDANDO_ASSINATURA') {
+                    <section class="bloco destaque">
+                      <div class="recado">
+                        <span class="bola escura"><app-icone nome="caneta" [tamanho]="19" /></span>
+                        <div class="texto">
+                          <h3>Falta assinar o contrato</h3>
+                          <p>O link para assinar foi enviado no seu WhatsApp.</p>
+                        </div>
+                      </div>
+                    </section>
+                  }
+                  @case ('AGUARDANDO_PAGAMENTO') {
+                    <section class="bloco destaque">
+                      <div class="recado">
+                        <span class="bola escura"><app-icone nome="cartao" [tamanho]="19" /></span>
+                        <div class="texto">
+                          <h3>Falta só o pagamento</h3>
+                          <p>{{ a.plano.linkDePagamento ? 'Cadastre o cartão para o plano começar a valer.' : 'O plano começa a valer assim que o pagamento for confirmado.' }}</p>
+                        </div>
+                      </div>
+                      @if (a.plano.linkDePagamento) {
+                        <a class="btn btn-primary btn-block" [href]="a.plano.linkDePagamento" target="_blank" rel="noopener noreferrer">
+                          Cadastrar o cartão
+                        </a>
+                      }
+                    </section>
+                  }
+                  @case ('EM_ATRASO') {
+                    <section class="bloco destaque">
+                      <div class="recado">
+                        <span class="bola bad"><app-icone nome="cartao" [tamanho]="19" /></span>
+                        <div class="texto">
+                          <h3>Mensalidade em atraso</h3>
+                          <p>Fale com a clínica para regularizar e não perder a cobertura.</p>
+                        </div>
+                      </div>
+                    </section>
+                  }
+                  @case ('SUSPENSO') {
+                    <section class="bloco destaque">
+                      <div class="recado">
+                        <span class="bola bad"><app-icone nome="info" [tamanho]="19" /></span>
+                        <div class="texto">
+                          <h3>Plano suspenso</h3>
+                          <p>A cobertura está pausada. Fale com a clínica para reativar.</p>
+                        </div>
+                      </div>
+                    </section>
+                  }
+                }
+
+                @if (proximaCobranca(a.plano); as x) {
+                  <button type="button" class="vence" (click)="ir('pagamentos')">
+                    <span class="bola" [class]="'bola ' + tomDoPagamento(x.situacao)"><app-icone nome="cartao" /></span>
+                    <span class="texto">
+                      <b>Próxima cobrança</b>
+                      <small>{{ x.situacao === 'RECUSADA' ? 'Recusada' : 'Vence em ' + data(x.vencimento) }}</small>
+                    </span>
+                    <span class="quanto">{{ x.valorCentavos | reais }}</span>
+                    <app-icone nome="seta" [tamanho]="18" />
+                  </button>
+                }
+
+                @if (liberadas().length) {
+                  <section class="secao">
+                    <div class="cabeca">
+                      <h3>Cobertura liberada</h3>
+                      <span class="leve">{{ liberadas().length }} {{ liberadas().length === 1 ? 'item' : 'itens' }}</span>
+                    </div>
+                    <ul class="bloco lista">
+                      @for (c of liberadas(); track c.procedimento) {
+                        <li>
+                          <span class="bola ok"><app-icone nome="visto" [tamanho]="18" /></span>
+                          <span class="texto">
+                            <b>{{ c.procedimento }}</b>
+                            <small>Uso no ano: {{ c.usos }} de {{ c.limiteAnual }}</small>
+                          </span>
+                          <span class="valor">
+                            <b>{{ c.coparticipacaoCentavos ? (c.coparticipacaoCentavos | reais) : 'Sem custo' }}</b>
+                            <small>{{ c.coparticipacaoCentavos ? 'coparticipação' : 'coberto' }}</small>
+                          </span>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                }
+
+                @if (proximas().length) {
+                  <section class="secao">
+                    <div class="cabeca">
+                      <h3>Próximas liberações</h3>
+                      @if (proximas().length > 3) {
+                        <button type="button" class="ver" (click)="ir('plano')">Ver todas</button>
+                      }
+                    </div>
+                    <ul class="bloco lista">
+                      @for (c of proximas().slice(0, 3); track c.procedimento) {
+                        <li>
+                          <span class="bola"><app-icone nome="relogio" [tamanho]="18" /></span>
+                          <span class="texto">
+                            <b>{{ c.procedimento }}</b>
+                            <small>a partir de {{ data(c.liberaEm!) }}</small>
+                          </span>
+                          <span class="resta">{{ prazo(c) }}</span>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                }
+              } @else {
+                <section class="bloco"><p class="leve">Para contratar um plano para o seu pet, fale com a clínica.</p></section>
+              }
+            }
+
+            @case ('plano') {
+              @if (agradecimento(); as recado) {
+                <app-aviso tipo="ok" [texto]="recado" />
+              }
+              @if (atual(); as a) {
+                <section class="resumo">
+                  <div class="alto">
+                    <h2>Plano {{ a.plano.nome }}</h2>
+                    <span class="selo">{{ a.plano.situacaoRotulo }}</span>
+                  </div>
+                  <p class="preco"><b>{{ a.plano.mensalidadeCentavos | reais }}</b> por mês</p>
+                  @if (a.plano.ativadoEm && a.plano.vigenciaFim) {
+                    <p class="vigencia">Ativo desde {{ data(a.plano.ativadoEm) }}, vale até {{ data(a.plano.vigenciaFim) }}</p>
+                  }
+                </section>
+
+                @if (a.plano.opcoes; as o) {
+                  @if (o.encerraEm || o.trocaMarcada || o.desconto) {
+                    <ul class="situacoes" aria-label="Avisos sobre o seu plano">
+                      @if (o.encerraEm) {
+                        <li>
+                          <app-icone nome="info" [tamanho]="18" />
+                          <span>Você pediu o cancelamento. O plano vale até <b>{{ data(o.encerraEm) }}</b>.</span>
+                        </li>
+                      }
+                      @if (o.trocaMarcada; as t) {
+                        <li>
+                          <app-icone nome="info" [tamanho]="18" />
+                          <span>Troca marcada: o plano <b>{{ t.planoNome }}</b> começa em <b>{{ data(t.valeEm) }}</b>.</span>
+                        </li>
+                      }
+                      @if (o.desconto; as d) {
+                        <li>
+                          <app-icone nome="info" [tamanho]="18" />
+                          <span>Você está com <b>{{ d.percentual }}% de desconto</b> até <b>{{ data(d.ate) }}</b>.</span>
+                        </li>
+                      }
+                    </ul>
+                  }
+                }
+
+                <div class="seletor" role="group" aria-label="O que ver do plano">
+                  <button type="button" [attr.aria-pressed]="parte() === 'coberturas'" (click)="parte.set('coberturas')">Coberturas</button>
+                  <button type="button" [attr.aria-pressed]="parte() === 'historico'" (click)="parte.set('historico')">Histórico</button>
+                </div>
+
+                @if (parte() === 'coberturas') {
+                  @if (incluidas(a.pet).length) {
+                    <label class="busca">
+                      <app-icone nome="lupa" />
+                      <input
+                        type="search"
+                        aria-label="Buscar procedimento"
+                        placeholder="Meu plano cobre…?"
+                        autocomplete="off"
+                        [value]="busca()"
+                        (input)="buscar($event)"
+                      />
+                    </label>
+                    @for (g of grupos(); track g.titulo) {
+                      <section class="secao grupo">
+                        <div class="cabeca">
+                          <h3>{{ g.titulo }} <span>· {{ g.itens.length }}</span></h3>
+                        </div>
+                        <ul class="bloco lista">
+                          @for (c of g.itens; track c.procedimento) {
+                            <li>
+                              <span class="bola" [class]="'bola ' + g.tom"><app-icone [nome]="g.icone" [tamanho]="18" /></span>
+                              <span class="texto">
+                                <b>{{ c.procedimento }}</b>
+                                <small>
+                                  @switch (c.estado) {
+                                    @case ('EM_CARENCIA') {
+                                      {{ c.liberaEm ? 'Libera em ' + data(c.liberaEm) : 'Em carência' }}
+                                    }
+                                    @case ('INTERVALO_MINIMO') {
+                                      Usado há pouco tempo
+                                    }
+                                    @case ('LIMITE_ESGOTADO') {
+                                      {{ c.usos }} de {{ c.limiteAnual }} usados
+                                    }
+                                    @default {
+                                      @if (c.estado === 'CONTRATO_INATIVO' && c.carenciaDias) {
+                                        Carência de {{ c.carenciaDias }} dias
+                                      } @else if (c.coparticipacaoCentavos) {
+                                        Você paga {{ c.coparticipacaoCentavos | reais }}
+                                      } @else {
+                                        Sem custo
+                                      }
+                                    }
+                                  }
+                                </small>
+                              </span>
+                              <span class="resta" [class]="'resta ' + g.tom">{{ quantoResta(a.plano, c) }}</span>
+                            </li>
+                          }
+                        </ul>
+                      </section>
+                    } @empty {
+                      <section class="bloco nada" role="status">
+                        <p>Não achamos “{{ busca().trim() }}” nas coberturas de {{ a.pet.nome }}.</p>
+                        @if (p.whatsappDaClinica) {
+                          <a class="btn btn-ghost btn-block" [href]="linkDoWhatsapp(p.whatsappDaClinica)" target="_blank" rel="noopener noreferrer">Perguntar à clínica</a>
+                        } @else {
+                          <p class="leve">Na dúvida, pergunte à clínica.</p>
+                        }
+                      </section>
+                    }
+                  } @else {
+                    <section class="bloco"><p class="leve">Coberturas ainda não cadastradas.</p></section>
+                  }
+                } @else {
+                  <ul class="bloco lista" aria-label="Atendimentos">
+                    @for (u of a.pet.atendimentos; track $index) {
+                      <li>
+                        <span class="bola"><app-icone nome="coracao" [tamanho]="18" /></span>
+                        <span class="texto">
+                          <b>{{ u.procedimento }}</b>
+                          <small>{{ data(u.data) }} · {{ u.situacaoRotulo }}</small>
+                        </span>
+                        @if (u.coparticipacaoCentavos) {
+                          <span class="valor">
+                            <b>{{ u.coparticipacaoCentavos | reais }}</b>
+                            @if (u.pendente) {
+                              <small>a pagar na clínica</small>
+                            }
+                          </span>
+                        }
+                      </li>
+                    } @empty {
+                      <li><span class="leve">Nenhum atendimento de {{ a.pet.nome }} por enquanto.</span></li>
+                    }
+                  </ul>
+                }
+
+                @if (a.plano.opcoes?.troca || a.plano.opcoes?.cancelamento) {
+                  <div class="bloco acoes">
+                    @if (a.plano.opcoes?.troca) {
+                      <button type="button" class="linha-acao" (click)="mudando.set({ plano: a.plano, modo: 'troca' })">
+                        <span class="bola"><app-icone nome="escudo" /></span>
+                        <span class="texto">
+                          <b>Trocar de plano</b>
+                          <small>Veja os outros planos e os valores</small>
+                        </span>
+                        <app-icone nome="seta" [tamanho]="18" />
+                      </button>
+                    }
+                    @if (a.plano.opcoes?.cancelamento) {
+                      <button type="button" class="linha-acao sair" (click)="mudando.set({ plano: a.plano, modo: 'cancelar' })">
+                        <span class="bola bad"><app-icone nome="x" /></span>
+                        <span class="texto"><b>Cancelar o plano</b></span>
+                      </button>
+                    }
+                  </div>
+                }
+              } @else {
+                <section class="bloco"><p class="leve">Você não tem plano em andamento.</p></section>
+              }
+            }
+
+            @case ('pagamentos') {
+              @if (agradecimento(); as recado) {
+                <app-aviso tipo="ok" [texto]="recado" />
+              }
+              @if (atual(); as a) {
+                @if (proximaCobranca(a.plano); as x) {
+                  <section class="resumo">
+                    <div class="alto">
+                      <p class="rotulo">Próxima cobrança · plano {{ a.plano.nome }}</p>
+                    </div>
+                    <p class="preco so"><b>{{ x.valorCentavos | reais }}</b></p>
+                    <p class="vigencia">{{ x.situacao === 'RECUSADA' ? 'O pagamento foi recusado.' : 'Vence em ' + data(x.vencimento) }}</p>
+                    @if (a.plano.linkDePagamento) {
+                      <a class="btn btn-block ouro" [href]="a.plano.linkDePagamento" target="_blank" rel="noopener noreferrer">Cadastrar o cartão</a>
+                    }
+                  </section>
+                }
+                <ng-container [ngTemplateOutlet]="cobrancas" [ngTemplateOutletContext]="{ $implicit: a.plano }" />
+                @if (a.plano.animais.length > 1) {
+                  <p class="nota">É uma mensalidade só, para {{ nomes(a.plano) }}.</p>
+                }
+                @if (a.plano.podeTrocarCartao && p.chavePublicaDoCartao) {
+                  <div class="bloco acoes">
+                    <button type="button" class="linha-acao" (click)="trocando.set(a.plano)">
+                      <span class="bola"><app-icone nome="cartao" /></span>
+                      <span class="texto">
+                        <b>Trocar o cartão</b>
+                        <small>Plano {{ a.plano.nome }} · {{ a.plano.numero }}</small>
+                      </span>
+                      <app-icone nome="seta" [tamanho]="18" />
+                    </button>
+                  </div>
+                }
+              } @else if (!encerrados().length) {
+                <section class="bloco"><p class="leve">Nenhuma cobrança por enquanto.</p></section>
+              }
+              @if (encerrados().length) {
+                <details class="encerrados" [open]="!atual()">
+                  <summary>
+                    <span>Planos encerrados <small>· {{ encerrados().length }}</small></span>
+                    <app-icone nome="seta" [tamanho]="18" />
+                  </summary>
+                  <div class="dentro">
+                    @for (plano of encerrados(); track plano.id) {
+                      <ng-container [ngTemplateOutlet]="cobrancas" [ngTemplateOutletContext]="{ $implicit: plano }" />
+                    }
+                  </div>
+                </details>
+              }
+
+              <ng-template #cobrancas let-plano>
+                <section class="secao">
+                  <div class="cabeca">
+                    <h3>Plano {{ plano.nome }}</h3>
+                    <span class="leve">{{ plano.numero }}</span>
+                  </div>
+                  <ul class="bloco lista">
+                    @for (x of plano.pagamentos; track $index) {
+                      <li>
+                        <span class="bola" [class]="'bola ' + tomDoPagamento(x.situacao)"><app-icone [nome]="iconeDoPagamento(x.situacao)" [tamanho]="18" /></span>
+                        <span class="texto">
+                          <b>{{ mes(x.competencia) }} · {{ x.valorCentavos | reais }}</b>
+                          <small>
+                            @if (x.pagaEm) {
+                              Paga em {{ x.pagaEm | date: 'dd/MM/yyyy' }}
+                            } @else {
+                              Vencimento {{ data(x.vencimento) }}
+                            }
+                          </small>
+                        </span>
+                        <span class="chip" [class]="'chip ' + tomDoPagamento(x.situacao)">{{ x.situacaoRotulo }}</span>
+                      </li>
+                    } @empty {
+                      <li><span class="leve">Nenhuma cobrança por enquanto.</span></li>
+                    }
+                  </ul>
+                </section>
+              </ng-template>
+            }
+
+            @case ('mais') {
+              <section class="perfil">
+                <span class="retrato" aria-hidden="true">{{ iniciais(p.nome) }}</span>
+                <h2>{{ p.nome }}</h2>
+              </section>
+
+              <section class="secao">
+                <div class="cabeca"><h3>Meus dados</h3></div>
+                <dl class="bloco dados">
+                  <div>
+                    <dt>CPF</dt>
+                    <dd>{{ p.cpf }}</dd>
+                  </div>
+                  <div>
+                    <dt>WhatsApp</dt>
+                    <dd>{{ p.telefone }}</dd>
+                  </div>
+                  @if (p.email) {
+                    <div>
+                      <dt>E-mail</dt>
+                      <dd>{{ p.email }}</dd>
+                    </div>
+                  }
+                </dl>
+              </section>
+
+              @if (p.whatsappDaClinica || comDocumento(p.contratos).length) {
+                <div class="bloco acoes">
+                  @if (comDocumento(p.contratos).length) {
+                    <button type="button" class="linha-acao" aria-haspopup="dialog" (click)="vendoContratos.set(true)">
+                      <span class="bola"><app-icone nome="contrato" /></span>
+                      <span class="texto">
+                        <b>Ver contratos</b>
+                        <small>{{ comDocumento(p.contratos).length === 1 ? '1 contrato assinado' : comDocumento(p.contratos).length + ' contratos assinados' }}</small>
+                      </span>
+                      <app-icone nome="seta" [tamanho]="18" />
+                    </button>
+                  }
+                  @if (p.whatsappDaClinica) {
+                    <a class="linha-acao" [href]="linkDoWhatsapp(p.whatsappDaClinica)" target="_blank" rel="noopener noreferrer">
+                      <span class="bola ok"><app-icone nome="celular" /></span>
+                      <span class="texto">
+                        <b>Falar com a clínica</b>
+                        <small>Abre uma conversa no WhatsApp</small>
+                      </span>
+                      <app-icone nome="seta" [tamanho]="18" />
+                    </a>
+                  }
+                </div>
+              }
+
+              <div class="bloco acoes">
+                <button type="button" class="linha-acao sair" (click)="sair()">
+                  <span class="bola bad"><app-icone nome="sair" /></span>
+                  <span class="texto"><b>Sair</b></span>
+                </button>
+              </div>
+
+              <p class="nota">
+                @if (resolveSozinho(p.contratos)) {
+                  Para alterar os seus dados, fale com a clínica.
+                } @else {
+                  Para alterar os seus dados, trocar ou cancelar o plano, fale com a clínica.
+                }
+              </p>
+            }
+          }
+        </main>
+
+        @if (vendoContratos()) {
+          <div class="folha-contratos">
+            <div class="fundo" (click)="vendoContratos.set(false)"></div>
+            <div class="folha" role="dialog" aria-modal="true" aria-labelledby="contratos-titulo">
+              <h2 id="contratos-titulo">Contratos assinados</h2>
+              <div class="bloco acoes">
+                @for (plano of comDocumento(p.contratos); track plano.id) {
+                  <a class="linha-acao" [href]="'/api/portal/contratos/' + plano.id + '/documento'" target="_blank" rel="noopener">
+                    <span class="bola"><app-icone nome="contrato" /></span>
+                    <span class="texto">
+                      <b>Plano {{ plano.nome }}</b>
+                      <small>{{ plano.numero }} · PDF</small>
+                    </span>
+                    <app-icone nome="seta" [tamanho]="18" />
+                  </a>
+                }
+              </div>
+              <button type="button" class="btn btn-ghost btn-block" (click)="vendoContratos.set(false)">Fechar</button>
+            </div>
+          </div>
+        }
+
+        @if (fotografando(); as pet) {
+          <app-foto-do-pet [pet]="pet" (fechar)="fotografando.set(null)" (feito)="fotografou($event)" />
+        }
+
+        @if (mudando(); as m) {
+          <app-mudar-plano [plano]="m.plano" [modo]="m.modo" (fechar)="mudando.set(null)" (feito)="mudou($event)" />
+        }
+
+        @if (trocando(); as plano) {
+          <app-trocar-cartao [plano]="plano" [chave]="p.chavePublicaDoCartao!" (fechar)="trocando.set(null)" (trocado)="trocou()" />
+        }
+
+        <nav class="abas" aria-label="Seções">
+          @for (t of abas; track t.id) {
+            <button type="button" [attr.aria-current]="aba() === t.id ? 'page' : null" (click)="ir(t.id)">
+              <span class="pilula"><app-icone [nome]="t.icone" [tamanho]="22" /></span>
+              {{ t.rotulo }}
+            </button>
+          }
+        </nav>
+      }
+    }
+  }
+</div>

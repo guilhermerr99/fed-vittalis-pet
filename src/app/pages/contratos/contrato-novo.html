@@ -1,19 +1,18 @@
 ﻿<header class="ph">
   <div>
     <h1>Nova contratação</h1>
-    <p>Número do contrato, valor total e parcelas são gerados automaticamente. O valor vem do plano e dos Parâmetros; ninguém o digita.</p>
+    <p>Número, valores e parcelas são calculados automaticamente.</p>
   </div>
 </header>
 
 <app-passos [itens]="passos" [atual]="etapa() > 6 ? 7 : etapa()" rotulo="Etapas da contratação" />
 
 <div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
-  @if (aviso(); as mensagem) {
-    <p class="alert info" role="status">{{ mensagem }}</p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
+  <app-aviso tipo="info" [texto]="aviso()" />
+  <app-aviso tipo="info" titulo="Contratação retomada" [texto]="retomada() ? 'Continuamos de onde você parou.' : null">
+    <button type="button" class="btn btn-ghost btn-sm" (click)="comecarDoZero()">Começar do zero</button>
+  </app-aviso>
 
   @if (etapa() === 7) {
     <!-- ============ Contrato ativo ============ -->
@@ -23,7 +22,7 @@
       <h2>Contrato ativo</h2>
       <p>
         O plano de {{ escolhidos().length > 1 ? 'os animais' : escolhidos()[0]?.nome }} foi ativado no contrato <b class="num">{{ c.numero }}</b>.
-        A carência começa a contar agora{{ c.ativadoEm ? ', em ' + (c.ativadoEm | date: 'dd/MM/yyyy') : '' }}.
+        Carência iniciada{{ c.ativadoEm ? ', em ' + (c.ativadoEm | date: 'dd/MM/yyyy') : '' }}.
       </p>
       <div class="row" style="justify-content: center; flex-wrap: wrap">
         <a [routerLink]="['/contratos', c.id]" class="btn btn-primary">Abrir o contrato</a>
@@ -38,7 +37,7 @@
             <!-- ============ 1. Tutor ============ -->
             <div>
               <h2>Dados do tutor</h2>
-              <p class="sub">Informe os dados cadastrais. Se o CPF já estiver cadastrado, o tutor existente é usado.</p>
+              <p class="sub">CPF já cadastrado reaproveita o cadastro.</p>
             </div>
 
             <form class="stack" [formGroup]="formTutor" (ngSubmit)="continuarTutor()" novalidate>
@@ -52,43 +51,55 @@
                     <small class="muted">Conferindo o CPF…</small>
                   } @else if (situacaoCpf() === 'livre') {
                     <span class="chip ok"><app-icone nome="visto" [tamanho]="14" />CPF válido e ainda não cadastrado</span>
-                  } @else if (situacaoCpf() === 'existente') {
-                    <span class="chip info"><app-icone nome="info" [tamanho]="14" />CPF já cadastrado: {{ tutorDoCpf()?.nome }}</span>
                   }
                 </div>
 
-                <div class="field">
-                  <label for="nome">Nome completo</label>
-                  <input id="nome" class="inp" formControlName="nome" autocomplete="off" />
-                  @if (formTutor.controls.nome.touched && formTutor.controls.nome.invalid && situacaoCpf() !== 'existente') {
-                    <small class="erro">Informe o nome e o sobrenome.</small>
-                  }
-                </div>
+                @if (situacaoCpf() === 'existente' && tutorDoCpf(); as achado) {
+                  <!-- CPF já cadastrado: mostra quem é e segue com ele, sem pedir os dados de novo. -->
+                  <div class="tutor-achado" role="status">
+                    <span class="sinal"><app-icone nome="visto" [tamanho]="18" /></span>
+                    <div>
+                      <span class="rotulo">Tutor já cadastrado</span>
+                      <b>{{ achado.nome }}</b>
+                      <span class="muted">
+                        {{ formatarTelefone(achado.telefone) }} · {{ achado.animais.length }} {{ achado.animais.length === 1 ? 'animal' : 'animais' }}
+                      </span>
+                    </div>
+                  </div>
+                } @else {
+                  <div class="field">
+                    <label for="nome">Nome completo</label>
+                    <input id="nome" class="inp" formControlName="nome" autocomplete="off" />
+                    @if (formTutor.controls.nome.touched && formTutor.controls.nome.invalid) {
+                      <small class="erro">Informe o nome e o sobrenome.</small>
+                    }
+                  </div>
 
-                <div class="field">
-                  <label for="telefone">Celular (WhatsApp)</label>
-                  <input id="telefone" class="inp num" inputmode="tel" formControlName="telefone" placeholder="(11) 91234-5678" autocomplete="off" (input)="mascarar('telefone', $event)" />
-                  @if (formTutor.controls.telefone.touched && formTutor.controls.telefone.invalid && situacaoCpf() !== 'existente') {
-                    <small class="erro">Informe o DDD e o número do celular.</small>
-                  }
-                </div>
+                  <div class="field">
+                    <label for="telefone">Celular (WhatsApp)</label>
+                    <input id="telefone" class="inp num" inputmode="tel" formControlName="telefone" placeholder="(11) 91234-5678" autocomplete="off" (input)="mascarar('telefone', $event)" />
+                    @if (formTutor.controls.telefone.touched && formTutor.controls.telefone.invalid) {
+                      <small class="erro">Informe o DDD e o número do celular.</small>
+                    }
+                  </div>
 
-                <div class="field">
-                  <label for="email">E-mail (opcional)</label>
-                  <input id="email" class="inp" type="email" formControlName="email" autocomplete="off" />
-                  @if (formTutor.controls.email.touched && formTutor.controls.email.invalid && situacaoCpf() !== 'existente') {
-                    <small class="erro">E-mail inválido.</small>
-                  }
-                </div>
+                  <div class="field">
+                    <label for="email">E-mail (opcional)</label>
+                    <input id="email" class="inp" type="email" formControlName="email" autocomplete="off" />
+                    @if (formTutor.controls.email.touched && formTutor.controls.email.invalid) {
+                      <small class="erro">E-mail inválido.</small>
+                    }
+                  </div>
+                }
               </div>
 
               @if (situacaoCpf() !== 'existente') {
                 <label class="row" style="align-items: flex-start; gap: 10px" for="aviso">
                   <input id="aviso" type="checkbox" formControlName="aviso" style="margin-top: 3px" />
-                  <span>O tutor foi informado sobre como a clínica usa os dados dele para administrar o plano.</span>
+                  <span>Tutor informado sobre o uso dos dados (LGPD).</span>
                 </label>
                 @if (tentouContinuar() && !formTutor.controls.aviso.value) {
-                  <small class="erro">É preciso registrar essa ciência para cadastrar.</small>
+                  <small class="erro">Confirmação obrigatória.</small>
                 }
               }
 
@@ -113,7 +124,7 @@
               <button type="button" class="btn btn-ghost btn-sm" (click)="trocarTutor()">Trocar tutor</button>
             </div>
 
-            <p class="muted">Marque os animais deste contrato. O primeiro marcado paga o plano inteiro; os demais têm o desconto dos Parâmetros.</p>
+            <p class="muted">Selecione os animais. Há desconto a partir do segundo.</p>
 
             <div class="stack" style="gap: 10px">
               @for (a of t.animais; track a.id) {
@@ -130,7 +141,7 @@
                   }
                 </label>
               } @empty {
-                <p class="muted">Este tutor ainda não tem animais cadastrados.</p>
+                <p class="muted">Nenhum animal cadastrado.</p>
               }
             </div>
 
@@ -163,7 +174,7 @@
             <!-- ============ 3. Plano ============ -->
             <div>
               <h2>Seleção do plano para {{ escolhidos().length > 1 ? 'os animais' : escolhidos()[0]?.nome }}</h2>
-              <p class="sub">Compare os valores. A mensalidade é por animal; do segundo em diante há desconto, e quanto mais animais, maior pode ser.</p>
+              <p class="sub">Mensalidade por animal, com desconto a partir do segundo.</p>
             </div>
 
             <div class="planos-grid" role="radiogroup" aria-label="Planos">
@@ -180,7 +191,7 @@
                 </button>
               } @empty {
                 <p class="muted">
-                  {{ planos().length ? 'Nenhum plano ativo vale para todos os animais marcados. Volte e marque só animais da mesma espécie, ou peça à gestão um plano para eles.' : 'Não há plano ativo. A gestão cadastra os planos em Configurações.' }}
+                  {{ planos().length ? 'Nenhum plano atende a todos os animais selecionados.' : 'Nenhum plano ativo.' }}
                 </p>
               }
             </div>
@@ -198,7 +209,7 @@
             @let t = tutor()!;
             <div>
               <h2>Revisão do contrato</h2>
-              <p class="sub">Confira com o tutor antes de enviar. O número do contrato nasce ao enviar para assinatura.</p>
+              <p class="sub">Confirme os dados com o tutor antes de enviar.</p>
             </div>
 
             <div class="rv-g">
@@ -278,36 +289,61 @@
             @let a = assinatura();
             <div>
               <h2>Assinatura eletrônica</h2>
-              <p class="sub">O tutor recebe o link pelo WhatsApp da clínica, assina o contrato e o termo da LGPD, e o sistema segue sozinho para o pagamento.</p>
+              <p class="sub">O tutor recebe o link por WhatsApp para assinar o contrato e o termo LGPD.</p>
             </div>
 
             <div class="tl">
-              <div class="it feito">
+              <div class="it feito com-linha">
                 <span class="marco"></span>
                 <div class="texto"><b>Contrato gerado</b><span class="detalhe num">{{ c.numero }}</span></div>
+                <div class="acoes-it">
+                  <button type="button" class="link-acao" (click)="verContrato()">Ver contrato (PDF) <app-icone nome="seta" [tamanho]="14" /></button>
+                </div>
+                <hr class="linha-it" />
               </div>
-              <div class="it feito">
+              <div class="it feito com-linha">
                 <span class="marco"></span>
                 <div class="texto">
                   <b>Enviado para assinatura</b>
                   <span class="detalhe">
                     @if (a?.mensagem?.situacao === 'FALHOU') {
-                      O WhatsApp não saiu. Copie o link e mande ao tutor.
+                      Falha no WhatsApp. Envie o link ao tutor.
                     } @else {
                       Para {{ formatarTelefone(c.tutor?.telefone ?? '') }}
                     }
                   </span>
                 </div>
+                @if (a) {
+                  <div class="acoes-it">
+                    <button type="button" class="link-acao" (click)="copiarLink()">{{ linkCopiado() ? 'Link copiado' : 'Copiar link' }} <app-icone nome="seta" [tamanho]="14" /></button>
+                  </div>
+                }
+                <hr class="linha-it" />
               </div>
               @if (a?.situacao === 'RECUSADA' || a?.situacao === 'CANCELADA') {
-                <div class="it atual">
+                <div class="it atual com-linha">
                   <span class="marco"></span>
-                  <div class="texto"><b>Assinatura {{ a!.situacaoRotulo.toLowerCase() }}</b><span class="detalhe">Abra o contrato para decidir o próximo passo.</span></div>
+                  <div class="texto"><b>Assinatura {{ a!.situacaoRotulo.toLowerCase() }}</b><span class="detalhe">Abra o contrato para continuar.</span></div>
+                  <div class="acoes-it">
+                    <a [routerLink]="['/contratos', c.id]" class="link-acao">Abrir o contrato <app-icone nome="seta" [tamanho]="14" /></a>
+                  </div>
+                  <hr class="linha-it" />
                 </div>
               } @else {
-                <div class="it atual">
+                <div class="it atual com-linha">
                   <span class="marco"></span>
                   <div class="texto"><b>Aguardando assinatura</b><span class="detalhe">Aguardando {{ primeiroNome() }}</span></div>
+                  <div class="acoes-it">
+                    @if (a?.simulacao) {
+                      <button type="button" class="link-acao" [disabled]="salvando()" (click)="simularAssinatura()">
+                        Simular assinatura de {{ primeiroNome() }} <app-icone nome="seta" [tamanho]="14" />
+                      </button>
+                    }
+                    <button type="button" class="link-acao destaque" [disabled]="salvando()" (click)="verificarAssinatura()">
+                      {{ salvando() ? 'Verificando…' : 'Verificar assinatura' }} <app-icone nome="seta" [tamanho]="14" />
+                    </button>
+                  </div>
+                  <hr class="linha-it" />
                 </div>
               }
             </div>
@@ -326,38 +362,19 @@
                 <span class="rotulo">
                   <app-icone nome="celular" [tamanho]="14" />Mensagem ao tutor ·
                   @if (m.situacao === 'SIMULADA') {
-                    WhatsApp ainda não está ligado: a mensagem foi registrada, não enviada
+                    WhatsApp inativo: mensagem não enviada
                   } @else if (m.situacao === 'ENVIADA') {
                     enviada pelo WhatsApp da clínica
                   } @else {
-                    o envio falhou
+                    falha no envio
                   }
                 </span>
                 <div class="balao">{{ m.texto }}</div>
               </div>
             }
 
-            @if (a) {
-              <div class="par-link">
-                <a [href]="a.link" target="_blank" rel="noopener" class="link-assinatura num">{{ a.link }}</a>
-                <button type="button" class="btn btn-ghost" (click)="copiarLink()">{{ linkCopiado() ? 'Link copiado' : 'Copiar link' }}</button>
-              </div>
-            }
-
-            <div class="rodape-passo" style="justify-content: flex-start">
-              <button type="button" class="btn btn-primary" [disabled]="salvando()" (click)="verificarAssinatura()">
-                {{ salvando() ? 'Verificando…' : 'Verificar assinatura' }}
-              </button>
-              @if (a?.simulacao) {
-                <button type="button" class="btn btn-ghost" [disabled]="salvando()" (click)="simularAssinatura()">
-                  <app-icone nome="caneta" [tamanho]="16" />Simular assinatura de {{ primeiroNome() }}
-                </button>
-              }
-              <button type="button" class="btn btn-ghost" (click)="verContrato()">Ver contrato (PDF)</button>
-              <a [routerLink]="['/contratos', c.id]" class="btn btn-ghost">Abrir o contrato</a>
-            </div>
             @if (a?.simulacao) {
-              <p class="muted" style="font-size: 13px">Modo de teste: o provedor de assinatura é simulado. Com o provedor real, só o próprio tutor assina.</p>
+              <p class="muted" style="font-size: 13px">Modo de teste: assinatura simulada.</p>
             }
           }
 
@@ -366,18 +383,22 @@
             @let c = contrato()!;
             <div>
               <h2>Pagamento no cartão</h2>
-              <p class="sub">Cobrança mensal no cartão de crédito. A primeira cobrança ativa o contrato.</p>
+              <p class="sub">Mensalidade no cartão. A primeira ativa o contrato.</p>
             </div>
 
             <div class="tl">
-              <div class="it feito">
+              <div class="it feito com-linha">
                 <span class="marco"></span>
                 <div class="texto">
                   <b>Assinatura registrada</b>
                   <span class="detalhe">Contrato <span class="num">{{ c.numero }}</span></span>
                 </div>
+                <div class="acoes-it">
+                  <a [routerLink]="['/contratos', c.id]" class="link-acao">Abrir o contrato <app-icone nome="seta" [tamanho]="14" /></a>
+                </div>
+                <hr class="linha-it" />
               </div>
-              <div class="it feito">
+              <div class="it feito com-linha">
                 <span class="marco"></span>
                 <div class="texto">
                   <b>Primeira cobrança gerada</b>
@@ -389,17 +410,50 @@
                     }
                   </span>
                 </div>
+                <hr class="linha-it" />
               </div>
-              <div class="it atual">
+              @if (gateway()?.recorrente && recorrencia() !== undefined) {
+                @let m = recorrencia()?.mensagem;
+                <div [class]="'it com-linha ' + (m?.situacao === 'ENVIADA' ? 'feito' : m?.situacao === 'SIMULADA' ? 'atual' : 'erro')">
+                  <span class="marco"></span>
+                  <div class="texto">
+                    @if (m?.situacao === 'ENVIADA') {
+                      <b>Link de pagamento enviado</b>
+                      <span class="detalhe">WhatsApp do tutor · <span class="num">{{ formatarTelefone(m!.telefone) }}</span></span>
+                    } @else if (m?.situacao === 'SIMULADA') {
+                      <b>Link de pagamento gerado</b>
+                      <span class="detalhe">WhatsApp inativo: mensagem não enviada. Copie o link no contrato.</span>
+                    } @else if (m) {
+                      <b>Link de pagamento não enviado</b>
+                      <span class="detalhe">Falha no WhatsApp. Copie o link no contrato e envie ao tutor.</span>
+                    } @else {
+                      <b>Link de pagamento não gerado</b>
+                      <span class="detalhe">Exige o e-mail do tutor. Abra o contrato para gerar.</span>
+                    }
+                  </div>
+                  <hr class="linha-it" />
+                </div>
+              }
+              <div class="it atual com-linha">
                 <span class="marco"></span>
                 <div class="texto">
-                  <b>Aguardando o tutor pagar</b>
-                  <span class="detalhe">A confirmação chega do gateway{{ gateway() ? ' (' + gateway()!.nome + ')' : '' }} e ativa o contrato.</span>
+                  <b>Aguardando pagamento</b>
+                  <span class="detalhe">A tela atualiza sozinha após o pagamento.</span>
                 </div>
+                <div class="acoes-it">
+                  @if (ehGestao() && gateway()?.simulacao && cobranca()) {
+                    <button type="button" class="link-acao" [disabled]="salvando()" (click)="simularPagamento()">
+                      {{ salvando() ? 'Processando…' : 'Simular pagamento aprovado' }} <app-icone nome="seta" [tamanho]="14" />
+                    </button>
+                  }
+                  <button type="button" class="link-acao destaque" (click)="atualizar()">Atualizar pagamento <app-icone nome="seta" [tamanho]="14" /></button>
+                </div>
+                <hr class="linha-it" />
               </div>
-              <div class="it">
+              <div class="it com-linha">
                 <span class="marco"></span>
-                <div class="texto"><b>Contrato ativo</b><span class="detalhe">As carências passam a contar a partir da ativação.</span></div>
+                <div class="texto"><b>Contrato ativo</b><span class="detalhe">Carências contadas a partir da ativação.</span></div>
+                <hr class="linha-it" />
               </div>
             </div>
 
@@ -411,17 +465,8 @@
               <div class="par"><span>Primeira cobrança</span><b>Na ativação do contrato</b></div>
             </div>
 
-            <div class="rodape-passo" style="justify-content: flex-start">
-              @if (ehGestao() && gateway()?.simulacao && cobranca()) {
-                <button type="button" class="btn btn-primary" [disabled]="salvando()" (click)="simularPagamento()">
-                  <app-icone nome="cartao" [tamanho]="16" />{{ salvando() ? 'Processando…' : 'Simular pagamento aprovado' }}
-                </button>
-              }
-              <button type="button" class="btn btn-ghost" (click)="atualizar()">Já pagou? Atualizar</button>
-              <a [routerLink]="['/contratos', c.id]" class="btn btn-ghost">Abrir o contrato</a>
-            </div>
             @if (gateway()?.simulacao) {
-              <p class="muted" style="font-size: 14px">Gateway de teste: ninguém é cobrado. A aprovação simulada é só da gestão.</p>
+              <p class="muted" style="font-size: 14px">Modo de teste: sem cobrança real.</p>
             }
           }
         }
@@ -431,7 +476,6 @@
         <aside class="card resumo fcol" aria-label="Resumo da contratação">
           <div>
             <h2>Resumo da contratação</h2>
-            <p class="sub">Os dados escolhidos até aqui.</p>
           </div>
 
           <div>
@@ -446,7 +490,7 @@
             @for (a of escolhidos(); track a.id; let i = $index) {
               <div class="par"><span>{{ i + 1 }}º animal</span><b>{{ a.nome }}</b></div>
             } @empty {
-              <div class="par"><span>Nenhum animal marcado ainda</span></div>
+              <div class="par"><span>Nenhum animal selecionado</span></div>
             }
 
             @if (plano(); as p) {

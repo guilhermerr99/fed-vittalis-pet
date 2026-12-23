@@ -15,6 +15,7 @@ describe('guards', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.clear();
     TestBed.configureTestingModule({ providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()] });
     ctrl = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);

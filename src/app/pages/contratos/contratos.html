@@ -1,7 +1,7 @@
 <header class="ph">
   <div>
     <h1>Contratos</h1>
-    <p>Acompanhe cada contrato do plano: da assinatura ao pagamento, atrasos e cancelamentos.</p>
+    <p>Assinaturas, pagamentos e cancelamentos.</p>
   </div>
   <a routerLink="/nova-contratacao" class="btn btn-primary"><app-icone nome="mais" [tamanho]="16" />Nova contratação</a>
 </header>
@@ -23,9 +23,7 @@
     </div>
   </div>
 
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
 
   <div class="tbl">
     <table>
@@ -47,9 +45,7 @@
             <td class="num"><b>{{ c.numero }}</b></td>
             <td>{{ c.tutor?.nome ?? '—' }}</td>
             <td>
-              @for (a of c.animais; track a.id) {
-                <span class="chip">{{ a.nome }}{{ a.especie ? ' · ' + especie(a.especie) : '' }}</span>
-              }
+              <app-animais-da-linha [animais]="c.animais" />
             </td>
             <td>{{ c.planoNome }}</td>
             <td class="muted">{{ c.criadoPor || '—' }}</td>
@@ -60,7 +56,7 @@
         } @empty {
           <tr>
             <td colspan="8" class="vazio">
-              {{ carregando() ? 'Carregando…' : busca.value || situacao.value ? 'Nenhum contrato encontrado para esse filtro.' : 'Nenhum contrato ainda. Use Nova contratação.' }}
+              {{ carregando() ? 'Carregando…' : busca.value || situacao.value ? 'Nenhum contrato encontrado para esse filtro.' : 'Nenhum contrato cadastrado.' }}
             </td>
           </tr>
         }

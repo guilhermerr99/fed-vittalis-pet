@@ -56,8 +56,8 @@ describe('Modelo do contrato (gestão)', () => {
     expect(folha(el).querySelector('div[data-bloco="animais"]')).not.toBeNull();
     expect(el.querySelector('[aria-label="Negrito"]')).not.toBeNull();
     expect(el.querySelector('[aria-label="Letra do trecho"]')).not.toBeNull();
-    expect(el.textContent).toContain('Modelo padrão do sistema');
-    expect(el.textContent).toContain('Nenhuma versão publicada ainda.');
+    expect(el.textContent).toContain('Modelo padrão');
+    expect(el.textContent).toContain('Nenhuma versão publicada.');
     // Sem alteração, não há o que publicar.
     expect(botao(el, 'Publicar').disabled).toBe(true);
     expect(el.textContent).not.toContain('Não publicado');
@@ -150,7 +150,7 @@ describe('Modelo do contrato (gestão)', () => {
     ctrl.expectOne('/api/modelo-contrato/versoes').flush([{ versao: 1, criadoEm: '2026-11-24T12:00:00Z', criadoPor: 'Gestão', revisado: true, nota: 'primeira' }]);
     f.detectChanges();
     expect(el.textContent).toContain('Versão 1 publicada');
-    expect(el.textContent).toContain('os que já foram enviados não mudam');
+    expect(el.textContent).toContain('para os próximos contratos');
     expect(el.textContent).not.toContain('Não publicado');
   });
 

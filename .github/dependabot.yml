@@ -1,0 +1,11 @@
+# Avisa e abre pedido de atualização quando uma dependência tem versão nova ou falha de segurança conhecida.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

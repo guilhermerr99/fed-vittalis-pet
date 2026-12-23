@@ -3,10 +3,11 @@ import { Router, RouterLink } from '@angular/router';
 import { mensagemDeErro } from '../login/login';
 import { TutorForm } from './tutor-form';
 import { NovoTutor, TutoresService } from './tutores.service';
+import { Aviso } from '../../shared/aviso';
 
 @Component({
   selector: 'app-tutor-novo',
-  imports: [RouterLink, TutorForm],
+  imports: [RouterLink, TutorForm, Aviso],
   templateUrl: './tutor-novo.html',
 })
 export class TutorNovo {

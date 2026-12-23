@@ -1,14 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { ErroDaApi } from '../../core/auth/auth.models';
 import { AuthService } from '../../core/auth/auth.service';
+import { Aviso } from '../../shared/aviso';
 import { Icone } from '../../shared/icone';
 
 @Component({
   selector: 'app-login',
-  imports: [ReactiveFormsModule, Icone],
+  imports: [ReactiveFormsModule, RouterLink, Icone, Aviso],
   templateUrl: './login.html',
   styleUrl: './login.scss',
 })
@@ -55,7 +56,19 @@ export function mensagemDeErro(e: unknown): string {
       return corpo.detail;
     }
     if (e.status === 0) {
-      return 'Não foi possível falar com o servidor. Verifique se a API está no ar.';
+      return 'Servidor indisponível. Tente novamente.';
+    }
+    if (e.status === 403) {
+      return 'Seu perfil não tem permissão para esta ação.';
+    }
+    if (e.status === 404) {
+      return 'Registro não encontrado. Atualize a página.';
+    }
+    if (e.status === 429) {
+      return 'Muitas tentativas. Aguarde um minuto.';
+    }
+    if (e.status >= 500) {
+      return 'Erro no servidor. Se persistir, contate o suporte.';
     }
   }
   return 'Ocorreu um erro inesperado. Tente novamente.';

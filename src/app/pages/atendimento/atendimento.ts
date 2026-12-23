@@ -1,9 +1,13 @@
+import { FotoDoAnimal } from '../../shared/foto-do-animal';
 ﻿import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { Observable, catchError, debounce, distinctUntilChanged, forkJoin, map, of, startWith, switchMap, timer } from 'rxjs';
+import { petDoCodigo } from '../../shared/carteirinha';
+import { LeitorDeCarteirinha } from './leitor-de-carteirinha';
+import { Observable, catchError, debounce, distinctUntilChanged, forkJoin, map, of, startWith, switchMap, timer, filter } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { ReaisPipe } from '../../shared/dinheiro';
 import { idadeEmTexto, mascaraTelefone, rotuloDaEspecie } from '../../shared/documentos';
 import { Icone } from '../../shared/icone';
@@ -19,6 +23,8 @@ import {
   classeDaExcecao,
   classeDoEstado,
 } from './atendimento.service';
+import { Aviso } from '../../shared/aviso';
+import { PixDaCoparticipacao } from './pix-coparticipacao';
 
 interface Painel {
   tipo: 'concluir' | 'cancelar' | 'excecao';
@@ -36,14 +42,27 @@ interface Carencia {
 
 const DIA = 24 * 60 * 60 * 1000;
 
+/** Onde a pessoa parou. Guarda só códigos, nenhum dado pessoal, e só neste navegador. */
+interface Rascunho {
+  animalId: string;
+  etapa: number;
+  marcados: string[];
+  salvoEm: number;
+}
+
+/** Depois disso o rascunho é descartado: o cliente já foi embora. */
+const VALIDADE_DO_RASCUNHO_MS = DIA;
+
 /**
  * Atendimento do veterinário, em quatro telas: 1 Chegada (achar o animal), 2 Conferir (dados, contrato e carências),
  * 3 Autorização (escolher os procedimentos e ver o que o plano libera) e 4 Atendimento (em andamento, concluir,
  * coparticipação). Sem agenda: o cliente chega e o veterinário busca. Só concluir desconta do limite anual.
  */
+import { CampoData } from '../../shared/campo-data';
+
 @Component({
   selector: 'app-atendimento',
-  imports: [ReactiveFormsModule, RouterLink, DatePipe, ReaisPipe, Passos, Icone],
+  imports: [FotoDoAnimal, LeitorDeCarteirinha, ReactiveFormsModule, RouterLink, DatePipe, ReaisPipe, Passos, Icone, Aviso, PixDaCoparticipacao, CampoData],
   templateUrl: './atendimento.html',
   host: { '(document:keydown.escape)': 'aoApertarEsc()' },
 })
@@ -52,6 +71,7 @@ export class TelaDeAtendimento implements OnInit {
   private readonly tutores = inject(TutoresService);
   private readonly rota = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly auth = inject(AuthService);
 
   protected readonly busca = new FormControl('', { nonNullable: true });
   protected readonly resultados = signal<ResumoDoTutor[] | null>(null);
@@ -72,6 +92,14 @@ export class TelaDeAtendimento implements OnInit {
   protected readonly passos = ['Chegada', 'Conferir', 'Autorização', 'Atendimento'];
   /** Verdadeiro quando o animal tinha atendimento em aberto e a tela foi direto para o passo 4. */
   protected readonly retomado = signal(false);
+  /** Verdadeiro quando a tela abriu de onde a pessoa tinha parado (recarregou a página, por exemplo). */
+  protected readonly retomadoDoRascunho = signal(false);
+  /** Só passa a guardar o ponto depois de ler o que já estava guardado, para não apagá-lo. */
+  private readonly gravando = signal(false);
+  private readonly chaveDoRascunho = computed(() => {
+    const id = this.auth.usuario()?.id;
+    return id ? `vittalis.atendimento.${id}` : null;
+  });
   /** Procedimentos marcados na tela de autorização. */
   protected readonly marcados = signal<string[]>([]);
 
@@ -79,7 +107,9 @@ export class TelaDeAtendimento implements OnInit {
   protected readonly motivo = new FormControl('', { nonNullable: true });
   protected readonly justificativa = new FormControl('', { nonNullable: true });
   protected readonly dia = new FormControl('', { nonNullable: true });
-  protected readonly coparticipacao = signal<'paga' | 'pendente' | null>(null);
+  protected readonly coparticipacao = signal<'paga' | 'pendente' | 'pix' | null>(null);
+  /** Atendimento com a janela do Pix aberta. */
+  protected readonly pix = signal<Atendimento | null>(null);
   protected readonly invalido = signal(false);
 
   protected readonly rotuloEspecie = rotuloDaEspecie;
@@ -194,12 +224,44 @@ export class TelaDeAtendimento implements OnInit {
   protected readonly confirmadoNoSimplesVet = computed(() => this.concluidosHoje().find((a) => a.lancadoSimplesVet) ?? null);
   protected readonly encerrado = computed(() => !!this.ficha() && !this.ficha()!.abertos.length && this.concluidosHoje().length > 0);
 
+  constructor() {
+    // Guarda o ponto a cada mudança. Sem animal aberto (primeira tela) não há o que retomar.
+    effect(() => {
+      const chave = this.chaveDoRascunho();
+      const ficha = this.ficha();
+      const etapa = this.etapa();
+      const marcados = this.marcados();
+      if (!this.gravando() || !chave) {
+        return;
+      }
+      try {
+        if (!ficha) {
+          localStorage.removeItem(chave);
+        } else {
+          const r: Rascunho = { animalId: ficha.animal.id, etapa, marcados, salvoEm: Date.now() };
+          localStorage.setItem(chave, JSON.stringify(r));
+        }
+      } catch {
+        // Armazenamento bloqueado pelo navegador: o atendimento segue normalmente, só não é retomado.
+      }
+    });
+  }
+
   ngOnInit(): void {
     // A lista já aparece ao abrir a tela (todos os tutores, mais recentes primeiro) e vai filtrando a cada letra.
     this.busca.valueChanges
       .pipe(
         startWith(''),
         map((texto) => texto.trim()),
+        // O leitor USB "digita" o código da carteirinha no campo: em vez de buscar, abre o animal.
+        filter((texto) => {
+          const animal = petDoCodigo(texto);
+          if (animal) {
+            this.busca.setValue('');
+            this.leu(animal);
+          }
+          return !animal;
+        }),
         debounce((texto) => timer(texto ? 250 : 0)),
         distinctUntilChanged(),
         switchMap((texto) => {
@@ -224,10 +286,60 @@ export class TelaDeAtendimento implements OnInit {
     const animal = this.rota.snapshot.queryParamMap.get('animal');
     if (animal) {
       this.escolher(animal);
+      this.gravando.set(true);
+    } else {
+      this.retomarRascunho();
     }
   }
 
+  // ----- retomar de onde parou -----
+
+  private lerRascunho(): Rascunho | null {
+    const chave = this.chaveDoRascunho();
+    if (!chave) {
+      return null;
+    }
+    try {
+      const bruto = localStorage.getItem(chave);
+      if (!bruto) {
+        return null;
+      }
+      const r = JSON.parse(bruto) as Rascunho;
+      const valido =
+        typeof r.animalId === 'string' && typeof r.etapa === 'number' && Array.isArray(r.marcados) && Date.now() - r.salvoEm < VALIDADE_DO_RASCUNHO_MS;
+      if (!valido) {
+        localStorage.removeItem(chave);
+        return null;
+      }
+      return r;
+    } catch {
+      return null;
+    }
+  }
+
+  private retomarRascunho(): void {
+    const r = this.lerRascunho();
+    this.gravando.set(true);
+    if (!r) {
+      return;
+    }
+    this.retomadoDoRascunho.set(true);
+    this.carregar(r.animalId, false, true, false, r);
+  }
+
+  /** "Começar do zero": volta para a lista e esquece onde parou. */
+  protected comecarDoZero(): void {
+    this.trocar();
+  }
+
   // ----- 1. chegada -----
+
+  protected readonly lendo = signal(false);
+
+  protected leu(animalId: string): void {
+    this.lendo.set(false);
+    this.escolher(animalId);
+  }
 
   protected escolher(animalId: string): void {
     this.erro.set(null);
@@ -235,6 +347,7 @@ export class TelaDeAtendimento implements OnInit {
     this.painel.set(null);
     this.marcados.set([]);
     this.retomado.set(false);
+    this.retomadoDoRascunho.set(false);
     this.carregar(animalId, false, true, true);
   }
 
@@ -255,9 +368,11 @@ export class TelaDeAtendimento implements OnInit {
 
   protected trocar(): void {
     this.ficha.set(null);
+    this.pix.set(null);
     this.painel.set(null);
     this.marcados.set([]);
     this.retomado.set(false);
+    this.retomadoDoRascunho.set(false);
     this.aviso.set(null);
     this.erro.set(null);
     this.etapa.set(1);
@@ -284,6 +399,10 @@ export class TelaDeAtendimento implements OnInit {
   }
 
   // ----- 3. autorização -----
+
+  protected rotuloDoProcedimento(p: { estado: string; estadoRotulo: string; limiteAnual?: number | null }): string {
+    return p.estado === 'LIMITE_ESGOTADO' && p.limiteAnual === 0 ? 'Não incluído no plano' : p.estadoRotulo;
+  }
 
   protected alternar(p: ProcedimentoDaFicha): void {
     this.marcados.update((ids) =>
@@ -318,7 +437,7 @@ export class TelaDeAtendimento implements OnInit {
       next: () => {
         this.salvando.set(false);
         this.marcados.set([]);
-        this.aviso.set('Atendimento iniciado. Conclua cada procedimento depois de realizá-lo.');
+        this.aviso.set('Atendimento iniciado.');
         this.carregar(f.animal.id, true, true);
       },
       error: (e: unknown) => {
@@ -335,6 +454,19 @@ export class TelaDeAtendimento implements OnInit {
   }
 
   // ----- 4. atendimento -----
+
+  protected cobrarPorPix(a: Atendimento): void {
+    this.erro.set(null);
+    this.aviso.set(null);
+    this.pix.set(a);
+  }
+
+  protected pixPago(): void {
+    const f = this.ficha();
+    if (f) {
+      this.carregar(f.animal.id, true);
+    }
+  }
 
   protected abrirConclusao(a: Atendimento): void {
     this.preparar({ tipo: 'concluir', atendimento: a });
@@ -375,9 +507,12 @@ export class TelaDeAtendimento implements OnInit {
         this.invalido.set(true);
         return;
       }
+      const porPix = precisa && this.coparticipacao() === 'pix';
+      const atendimento = p.atendimento;
       this.executar(
-        this.api.concluir(p.atendimento.id, precisa ? this.coparticipacao() === 'paga' : null),
-        `${p.atendimento.procedimentoNome} concluído.`,
+        this.api.concluir(atendimento.id, precisa ? this.coparticipacao() === 'paga' : null),
+        `Atendimento concluído: ${atendimento.procedimentoNome}.`,
+        porPix ? () => this.pix.set(atendimento) : undefined,
       );
     } else if (p.tipo === 'cancelar' && p.atendimento) {
       if (!this.motivo.value.trim()) {
@@ -392,7 +527,7 @@ export class TelaDeAtendimento implements OnInit {
       }
       this.executar(
         this.api.solicitarExcecao(f.animal.id, p.procedimento.procedimentoId, this.justificativa.value.trim(), this.dia.value),
-        'Exceção solicitada. A gestão vai analisar e, se aprovar, o procedimento será liberado.',
+        'Exceção enviada para aprovação.',
       );
     }
   }
@@ -404,7 +539,7 @@ export class TelaDeAtendimento implements OnInit {
     }
     this.executar(
       forkJoin(lista.map((a) => this.api.lancarNoSimplesVet(a.id))),
-      lista.length > 1 ? 'Atendimentos marcados como cadastrados no SimplesVet.' : 'Atendimento marcado como cadastrado no SimplesVet.',
+      lista.length > 1 ? 'Cadastro no SimplesVet confirmado.' : 'Cadastro no SimplesVet confirmado.',
     );
   }
 
@@ -425,7 +560,7 @@ export class TelaDeAtendimento implements OnInit {
     setTimeout(() => document.querySelector<HTMLElement>('.modal textarea, .modal input, .modal .btn-primary, .modal .btn-danger')?.focus());
   }
 
-  private executar(chamada: Observable<unknown>, sucesso: string): void {
+  private executar(chamada: Observable<unknown>, sucesso: string, depois?: () => void): void {
     this.erro.set(null);
     this.salvando.set(true);
     chamada.subscribe({
@@ -433,6 +568,7 @@ export class TelaDeAtendimento implements OnInit {
         this.salvando.set(false);
         this.painel.set(null);
         this.aviso.set(sucesso);
+        depois?.();
         const f = this.ficha();
         if (f) {
           this.carregar(f.animal.id, true);
@@ -449,24 +585,37 @@ export class TelaDeAtendimento implements OnInit {
     });
   }
 
+  /** Em qual tela voltar: Conferir ou Autorização; o Atendimento só se ele já tem o que mostrar (concluído hoje). */
+  private etapaRetomada(r: Rascunho): number {
+    if (r.etapa >= 4) {
+      return this.concluidosHoje().length > 0 ? 4 : 2;
+    }
+    return Math.min(Math.max(r.etapa, 2), 3);
+  }
+
   /**
    * Carrega a ficha. Ao escolher o animal (`navegar`), vai para Conferir, ou direto para Atendimento quando já há
    * procedimento autorizado em aberto; ao recarregar depois de uma ação, só atualiza a tela em que está.
    */
-  private carregar(animalId: string, manterMensagens = false, navegar = false, retomada = false): void {
+  private carregar(animalId: string, manterMensagens = false, navegar = false, retomada = false, rascunho: Rascunho | null = null): void {
     this.carregando.set(!manterMensagens);
     this.api.ficha(animalId).subscribe({
       next: (f) => {
         this.ficha.set(f);
         this.carregando.set(false);
         if (navegar) {
-          this.etapa.set(f.abertos.length ? 4 : 2);
+          const etapa = f.abertos.length ? 4 : rascunho ? this.etapaRetomada(rascunho) : 2;
+          this.etapa.set(etapa);
+          if (rascunho && etapa === 3) {
+            this.marcados.set(rascunho.marcados.filter((id) => f.procedimentos.some((p) => p.procedimentoId === id)));
+          }
           // Só é "retomada" quando a pessoa abriu um animal que já tinha algo em andamento, não quando acabou de autorizar.
           this.retomado.set(retomada && f.abertos.length > 0);
         }
       },
       error: (e: unknown) => {
         this.carregando.set(false);
+        this.retomadoDoRascunho.set(false);
         this.erro.set(mensagemDeErro(e));
       },
     });

@@ -12,6 +12,7 @@ export interface Indicadores {
   valorEmAtrasoCentavos: number;
   atendimentosNoMes: number;
   coparticipacaoPendenteCentavos: number;
+  coparticipacaoRecebidaNoMesCentavos: number;
 }
 
 export interface Fatia {
@@ -24,6 +25,15 @@ export interface Ponto {
   mes: string;
   rotulo: string;
   valor: number;
+}
+
+/** O que entrou num mês: o bruto, o que sobrou depois das taxas e a parte do bruto sem líquido informado. */
+export interface Recebimento {
+  mes: string;
+  rotulo: string;
+  brutoCentavos: number;
+  liquidoCentavos: number;
+  semLiquidoCentavos: number;
 }
 
 /** Vendas de um dia (chave AAAA-MM-DD) ou de um mês (chave AAAA-MM). O valor é a mensalidade contratada. */
@@ -61,6 +71,7 @@ export interface Painel {
   indicadores: Indicadores;
   contratosPorSituacao: Fatia[];
   receitaPorMes: Ponto[];
+  recebimentosPorMes: Recebimento[];
   contratosAtivadosPorMes: Ponto[];
   vendas: Vendas;
   procedimentosMaisUsados: Fatia[];

@@ -1,4 +1,4 @@
-@if (auth.usuario(); as u) {
+@if (!paginaPublica() && auth.usuario(); as u) {
   <div class="app">
     <aside class="lateral">
       <a class="marca" routerLink="/" aria-label="Vittalis Pet">
@@ -18,8 +18,11 @@
       </nav>
 
       <div class="rodape conta-menu">
-        <span class="avatar" aria-hidden="true">{{ iniciais(u.nome) }}</span>
-        <span class="quem"><b>{{ u.nome }}</b><small>{{ nomes[u.perfil] }}</small></span>
+        <button type="button" class="avatar" title="Editar perfil" aria-label="Editar perfil" (click)="abrirPerfil()">
+          <app-foto-do-usuario [usuarioId]="u.id" [nome]="u.nome" />
+          <i class="enviar" aria-hidden="true"><app-icone nome="caneta" [tamanho]="17" /></i>
+        </button>
+        <span class="quem"><b [title]="u.nome">{{ u.nome }}</b><small>{{ nomes[u.perfil] }}</small></span>
         <button
           type="button"
           class="mais"
@@ -32,6 +35,7 @@
         </button>
         @if (menuAberto()) {
           <div class="popover" role="menu" [style.left.px]="posicaoMenu()?.left" [style.bottom.px]="posicaoMenu()?.bottom">
+            <button type="button" role="menuitem" (click)="abrirPerfil()"><app-icone nome="caneta" [tamanho]="16" />Editar perfil</button>
             <a role="menuitem" routerLink="/senha" (click)="menuAberto.set(false)"><app-icone nome="chave" [tamanho]="16" />Alterar senha</a>
             <button type="button" role="menuitem" (click)="sair()"><app-icone nome="sair" [tamanho]="16" />Sair</button>
           </div>
@@ -55,6 +59,7 @@
         </button>
         @if (menuAberto()) {
           <div class="popover" role="menu">
+            <button type="button" role="menuitem" (click)="abrirPerfil()"><app-icone nome="caneta" [tamanho]="16" />Editar perfil</button>
             <a role="menuitem" routerLink="/senha" (click)="menuAberto.set(false)"><app-icone nome="chave" [tamanho]="16" />Alterar senha</a>
             <button type="button" role="menuitem" (click)="sair()"><app-icone nome="sair" [tamanho]="16" />Sair</button>
           </div>
@@ -63,6 +68,10 @@
     </header>
 
     <main class="conteudo"><router-outlet /></main>
+
+    @if (perfilAberto()) {
+      <app-editar-perfil [usuario]="u" (fechar)="perfilAberto.set(false)" />
+    }
   </div>
 } @else {
   <main class="solo"><router-outlet /></main>

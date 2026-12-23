@@ -9,10 +9,12 @@ import { Icone } from '../../shared/icone';
 import { mensagemDeErro } from '../login/login';
 import { Pagina } from '../tutores/tutores.service';
 import { Contrato, ContratosService, SITUACOES, classeDaSituacao } from './contratos.service';
+import { Aviso } from '../../shared/aviso';
+import { AnimaisDaLinha } from '../../shared/animais-da-linha';
 
 @Component({
   selector: 'app-contratos',
-  imports: [ReactiveFormsModule, RouterLink, Icone, ReaisPipe],
+  imports: [ReactiveFormsModule, RouterLink, Icone, ReaisPipe, Aviso, AnimaisDaLinha],
   templateUrl: './contratos.html',
 })
 export class Contratos implements OnInit {

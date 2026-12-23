@@ -1,0 +1,348 @@
+/* Área do cliente: base, títulos, listas. A entrada, a carteirinha e a barra de baixo têm cada uma o seu arquivo. */
+.cliente {
+  --coluna: 480px;
+  --noite: #111c29;
+  --noite-2: #1f3348;
+  --ouro: #c9a54c;
+  --ouro-claro: #e6c97d;
+  --na-noite: #b9c6d6;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: var(--coluna);
+  min-height: 100dvh;
+  margin: 0 auto;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  caret-color: var(--accent);
+}
+
+.cliente.com-abas {
+  padding: max(var(--e5), env(safe-area-inset-top)) 20px calc(112px + env(safe-area-inset-bottom));
+}
+
+h1 {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+}
+
+h3 {
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.leve {
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+.aguarde {
+  margin: auto;
+}
+
+.tela {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.titulo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  min-height: 48px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .sub {
+    color: var(--ink-3);
+    font-size: 15px;
+  }
+}
+
+.ola h1 {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+
+.eu,
+.retrato {
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 50%;
+  background: var(--noite);
+  color: var(--ouro-claro);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.eu {
+  width: 46px;
+  height: 46px;
+  font-size: 15px;
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--ouro);
+}
+
+.perfil {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  padding: var(--e2) 0 var(--e1);
+  text-align: center;
+
+  h2 {
+    font-size: 21px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.retrato {
+  width: 92px;
+  height: 92px;
+  font-size: 30px;
+  box-shadow:
+    0 0 0 4px var(--surface),
+    0 0 0 6px var(--ouro),
+    0 12px 28px rgb(17 28 41 / 0.22);
+}
+
+.secao {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: var(--e2);
+}
+
+.cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+}
+
+.secao > .cabeca {
+  padding: 0 4px;
+}
+
+.ver {
+  min-height: 44px;
+  margin: -10px -8px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.bloco {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+  margin: 0;
+  padding: 18px;
+  background: var(--surface);
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 1px rgb(17 28 41 / 0.05),
+    0 6px 20px -8px rgb(17 28 41 / 0.12);
+
+  p {
+    color: var(--ink-2);
+  }
+
+  .leve {
+    color: var(--ink-3);
+  }
+}
+
+.destaque {
+  gap: var(--e4);
+}
+
+.recado {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+
+  .texto {
+    gap: 4px;
+    padding-top: 1px;
+  }
+
+  h3 {
+    font-size: 16px;
+    line-height: 1.3;
+  }
+
+  p {
+    font-size: 14px;
+    line-height: 1.45;
+    text-wrap: pretty;
+  }
+}
+
+.lista {
+  gap: 0;
+  padding: 4px 16px;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: var(--e3);
+    padding: 14px 0;
+    border-top: 1px solid var(--line);
+
+    &:first-child {
+      border-top: 0;
+    }
+  }
+}
+
+.bola {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--brand-2);
+
+  &.ok {
+    color: var(--ok);
+  }
+
+  &.escura {
+    background: var(--noite);
+    color: var(--ouro-claro);
+  }
+
+  &.info {
+    color: var(--info);
+  }
+
+  &.bad {
+    color: var(--bad);
+  }
+}
+
+.texto {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+
+  b {
+    font-weight: 700;
+    line-height: 1.3;
+  }
+
+  small {
+    color: var(--ink-3);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+}
+
+.valor {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+  text-align: right;
+
+  small {
+    max-width: 110px;
+    color: var(--ink-3);
+    font-size: 12px;
+    line-height: 1.3;
+  }
+}
+
+/* ---------- Carrossel de carteirinhas ---------- */
+.carrossel {
+  display: flex;
+  flex-direction: column;
+}
+
+.trilho {
+  position: relative;
+  display: flex;
+  gap: var(--e3);
+}
+
+.trilho > .carteirinha {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
+.varias .trilho {
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 20px;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  /* De ponta a ponta da tela, com folga embaixo para a sombra não ser cortada pela rolagem. */
+  margin: 0 -20px -22px;
+  padding: 0 20px 30px;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  > .carteirinha {
+    flex-basis: calc(100% - 24px);
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+    /* Sombra mais curta: a rolagem cortaria a longa numa linha reta. */
+    box-shadow:
+      inset 0 0 0 1px rgb(230 201 125 / 0.28),
+      0 10px 18px -12px rgb(17 28 41 / 0.55);
+  }
+}
+
+.pontos {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+
+  button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+  }
+
+  i {
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: var(--line-2);
+    transition:
+      width var(--medio) var(--ease),
+      background var(--medio) var(--ease);
+  }
+
+  button[aria-pressed='true'] i {
+    width: 24px;
+    background: var(--noite);
+  }
+}

@@ -1,12 +1,20 @@
-import { Component, OnInit, inject, input, output } from '@angular/core';
+import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { rotuloDaEspecie } from '../../shared/documentos';
+import { CampoData } from '../../shared/campo-data';
+import { EscolherFoto } from '../../shared/escolher-foto';
 import { Animal, DadosDoAnimal } from './tutores.service';
+
+/** O que o formulário entrega: os dados e, se escolheram, a foto (só no cadastro de um animal novo). */
+export interface AnimalPreenchido {
+  dados: DadosDoAnimal;
+  foto: Blob | null;
+}
 
 /** Formulário de animal, usado na ficha do tutor (cadastro e edição) e dentro da contratação. */
 @Component({
   selector: 'app-animal-form',
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, EscolherFoto, CampoData],
   templateUrl: './animal-form.html',
 })
 export class AnimalForm implements OnInit {
@@ -20,9 +28,10 @@ export class AnimalForm implements OnInit {
   /** Título do formulário; na contratação o cartão que o envolve já tem o seu. */
   readonly titulo = input<string | null>(null);
 
-  readonly enviar = output<DadosDoAnimal>();
+  readonly enviar = output<AnimalPreenchido>();
   readonly cancelar = output<void>();
 
+  protected readonly foto = signal<Blob | null>(null);
   protected readonly rotuloEspecie = rotuloDaEspecie;
   protected readonly hoje = new Date().toISOString().slice(0, 10);
 
@@ -56,6 +65,6 @@ export class AnimalForm implements OnInit {
       this.form.markAllAsTouched();
       return;
     }
-    this.enviar.emit(this.form.getRawValue());
+    this.enviar.emit({ dados: this.form.getRawValue(), foto: this.animal() ? null : this.foto() });
   }
 }

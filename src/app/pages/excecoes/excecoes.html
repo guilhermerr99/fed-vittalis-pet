@@ -1,7 +1,7 @@
 <header class="ph">
   <div>
     <h1>Exceções de carência</h1>
-    <p>O veterinário solicita com justificativa e a gestão decide. A exceção vale para um animal, um procedimento e um dia, e só supera a carência.</p>
+    <p>Liberações solicitadas antes do fim da carência.</p>
   </div>
   <div class="field" style="min-width: 240px">
     <label for="situacao">Situação</label>
@@ -15,12 +15,8 @@
 </header>
 
 <div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
-  @if (aviso(); as mensagem) {
-    <p class="alert ok" role="status">{{ mensagem }}</p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
+  <app-aviso tipo="ok" [texto]="aviso()" />
 
   @if (analisando(); as e) {
     <section class="card stack" aria-label="Decisão">
@@ -37,7 +33,7 @@
         <label for="motivo">Motivo da decisão</label>
         <textarea id="motivo" class="inp" style="min-height: 80px" [formControl]="motivo" maxlength="240"></textarea>
         @if (invalido()) {
-          <small class="erro">Informe o motivo, seja para aprovar ou para recusar.</small>
+          <small class="erro">Obrigatório para aprovar ou recusar.</small>
         }
       </div>
       <div class="row" style="justify-content: flex-end">
@@ -85,7 +81,7 @@
         } @empty {
           <tr>
             <td colspan="6" class="vazio">
-              {{ carregando() ? 'Carregando…' : situacao.value ? 'Nenhuma exceção com essa situação.' : 'Nenhuma exceção solicitada ainda.' }}
+              {{ carregando() ? 'Carregando…' : situacao.value ? 'Nenhuma exceção com essa situação.' : 'Nenhuma exceção solicitada.' }}
             </td>
           </tr>
         }

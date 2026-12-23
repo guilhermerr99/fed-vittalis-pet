@@ -89,7 +89,8 @@ describe('Contratos', () => {
     const t = (f.nativeElement as HTMLElement).textContent ?? '';
     expect(t).toContain('VP-2026-0001');
     expect(t).toContain('Maria da Silva');
-    expect(t).toContain('Thor · Cão');
+    expect(t).toContain('Thor e Mel');
+    expect(t).toContain('1 cão e 1 gato');
     expect(t).toContain('Essencial');
     expect(t).toContain('190,00');
     expect(t).toContain('Rascunho');
@@ -118,6 +119,8 @@ describe('Contratos', () => {
       f.detectChanges();
       return f;
     }
+
+    beforeEach(() => localStorage.clear());
 
     const atual = (el: HTMLElement) => el.querySelector('.passos .atual')?.textContent?.trim();
     const botao = (el: HTMLElement, texto: string) =>
@@ -222,7 +225,7 @@ describe('Contratos', () => {
       expect(el.textContent).toContain('VP-2026-0001');
       expect(el.textContent).toContain('Assine pelo link');
       expect(el.textContent).toContain('https://assinatura.exemplo/SIM-1234');
-      expect(el.textContent).toContain('registrada, não enviada');
+      expect(el.textContent).toContain('WhatsApp inativo: mensagem não enviada');
 
       // Com o provedor simulado, a equipe faz de conta que o tutor assinou; o contrato segue para o pagamento.
       botao(el, 'Simular assinatura de Maria').click();
@@ -239,11 +242,11 @@ describe('Contratos', () => {
       ctrl.expectOne('/api/cobrancas/gateway').flush({ nome: 'simulado', simulacao: true });
       f.detectChanges();
       expect(atual(el)).toContain('6. Pagamento');
-      expect(el.textContent).toContain('Aguardando o tutor pagar');
+      expect(el.textContent).toContain('Aguardando pagamento');
       expect(el.textContent).toContain('190,00');
 
       // Pagamento confirmado: contrato ativo.
-      botao(el, 'Já pagou').click();
+      botao(el, 'Atualizar pagamento').click();
       ctrl.expectOne('/api/contratos/c9').flush({ contrato: { ...contrato, id: 'c9', situacao: 'ATIVO', situacaoRotulo: 'Ativo', ativadoEm: '2026-11-16' }, historico: [], transicoes: [] });
       ctrl.expectOne((r) => r.url === '/api/cobrancas').flush([]);
       f.detectChanges();
@@ -277,6 +280,141 @@ describe('Contratos', () => {
       f.detectChanges();
       expect(atual(el)).toContain('5. Assinatura');
       expect(el.textContent).toContain('Maria ainda não assinou.');
+    });
+
+    it('no passo do pagamento, a recusa no cartão aparece em vermelho', () => {
+      const f = abrir();
+      const el = f.nativeElement as HTMLElement;
+      botao(el, 'Selecionar o plano').click();
+      f.detectChanges();
+      (el.querySelectorAll<HTMLButtonElement>('.plano')[0]).click();
+      ctrl.expectOne('/api/contratos/simulacao').flush({ mensalidadesCentavos: [10000], totalCentavos: 10000, descontoPercentual: 10 });
+      f.detectChanges();
+      botao(el, 'Revisar contrato').click();
+      ctrl.expectOne('/api/planos/p1/cobertura').flush([]);
+      f.detectChanges();
+      botao(el, 'Enviar para assinatura').click();
+      ctrl.expectOne('/api/contratos').flush({ contrato: { ...contrato, id: 'c9' }, historico: [], transicoes: [] });
+      ctrl.expectOne('/api/contratos/c9/assinatura').flush(assinatura);
+      ctrl.expectOne('/api/contratos/c9').flush({ contrato: { ...contrato, id: 'c9', situacao: 'AGUARDANDO_ASSINATURA' }, historico: [], transicoes: [] });
+      f.detectChanges();
+      botao(el, 'Simular assinatura de Maria').click();
+      ctrl.expectOne('/api/contratos/c9/assinatura/simular').flush({ ...assinatura, situacao: 'ASSINADA', contratoSituacao: 'AGUARDANDO_PAGAMENTO' });
+      ctrl.expectOne('/api/contratos/c9').flush({ contrato: { ...contrato, id: 'c9', situacao: 'AGUARDANDO_PAGAMENTO' }, historico: [], transicoes: [] });
+      ctrl.expectOne((r) => r.url === '/api/cobrancas').flush([]);
+      ctrl.expectOne('/api/cobrancas/gateway').flush({ nome: 'mercadopago', simulacao: false, recorrente: true });
+      const recorrencia = {
+        contratoId: 'c9', gateway: 'mercadopago', situacao: 'AGUARDANDO_PAGADOR', situacaoRotulo: 'Aguardando cartão', link: 'https://mp.exemplo/x', valorCentavos: 19000, atualizadaEm: '2026-11-16T12:00:00Z',
+        mensagem: { texto: 'Pague pelo link', situacao: 'ENVIADA', situacaoRotulo: 'Enviada', canal: 'whatsapp', telefone: '11912345678', criadaEm: '2026-11-16T12:00:00Z' },
+      };
+      ctrl.match((r) => r.url === '/api/cobrancas/recorrencia').forEach((q) => q.flush(recorrencia));
+      f.detectChanges();
+      expect(el.textContent).toContain('Link de pagamento enviado');
+      expect(el.textContent).toContain('(11) 91234-5678');
+
+      window.dispatchEvent(new Event('focus'));
+      ctrl.expectOne((r) => r.url === '/api/cobrancas/recorrencia/verificar').flush({ recorrencia: null, pagamento: 'RECUSADO' });
+      f.detectChanges();
+
+      expect(el.querySelector('.notificacao.erro')?.textContent).toContain('Pagamento recusado.');
+      expect(atual(el)).toContain('6. Pagamento');
+    });
+
+    it('CPF que já existe mostra o tutor e segue com ele, sem pedir os dados de novo', () => {
+      preparar();
+      const f = TestBed.createComponent(ContratoNovo);
+      f.detectChanges();
+      ctrl.expectOne('/api/parametros').flush({ especiesAceitas: ['cao'], atrasoDiasSuspensao: 15, atrasoDiasAvisos: [], descontoSegundoAnimalPercentual: 0 });
+      ctrl.expectOne('/api/planos').flush([]);
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+
+      const cpf = el.querySelector<HTMLInputElement>('#cpf')!;
+      cpf.value = '52998224725';
+      cpf.dispatchEvent(new Event('input'));
+      ctrl
+        .expectOne((r) => r.url === '/api/tutores' && r.params.get('busca') === '52998224725')
+        .flush({ itens: [{ id: 't1', nome: 'Maria da Silva', cpfMascarado: '***.982.247-**', telefone: '11912345678', ativo: true, animais: [tutor.animais[0]] }], pagina: 0, tamanho: 15, total: 1 });
+      f.detectChanges();
+
+      const achado = el.querySelector('.tutor-achado');
+      expect(achado?.textContent).toContain('Tutor já cadastrado');
+      expect(achado?.textContent).toContain('Maria da Silva');
+      expect(achado?.textContent).toContain('1 animal');
+      expect(el.querySelector('#nome')).toBeNull();
+      expect(el.querySelector('#aviso')).toBeNull();
+
+      botao(el, 'Continuar com este tutor').click();
+      ctrl.expectOne('/api/tutores/t1').flush(tutor);
+      f.detectChanges();
+      expect(atual(el)).toContain('2. Animais');
+    });
+
+    describe('retomar de onde parou', () => {
+      function reabrir(rascunho: Record<string, unknown>) {
+        preparar();
+        const auth = TestBed.inject(AuthService);
+        auth.entrar('a@b.com', 's').subscribe();
+        ctrl.expectOne('/api/auth/login').flush(sessaoDeTeste('GESTAO'));
+        const chave = `vittalis.nova-contratacao.${auth.usuario()!.id}`;
+        localStorage.setItem(chave, JSON.stringify({ salvoEm: Date.now(), contratoId: null, ...rascunho }));
+        const f = TestBed.createComponent(ContratoNovo);
+        f.detectChanges();
+        ctrl.expectOne('/api/parametros').flush({ especiesAceitas: ['cao', 'gato'], atrasoDiasSuspensao: 15, atrasoDiasAvisos: [], descontoSegundoAnimalPercentual: 10 });
+        ctrl.expectOne('/api/planos').flush([{ id: 'p1', codigo: 'essencial', nome: 'Essencial', mensalidadeCentavos: 10000, ativo: true }, { id: 'p2', codigo: 'premium', nome: 'Premium', mensalidadeCentavos: 15000, ativo: true }]);
+        return { f, chave };
+      }
+
+      it('antes do contrato: volta com o tutor, o animal, o plano e a tela em que estava', () => {
+        const { f, chave } = reabrir({ etapa: 4, tutorId: 't1', animais: ['a1'], planoId: 'p1' });
+        ctrl.expectOne('/api/tutores/t1').flush(tutor);
+        ctrl.expectOne((r) => r.url === '/api/contratos' && r.params.get('tutorId') === 't1').flush({ itens: [], pagina: 0, tamanho: 100, total: 0 });
+        ctrl.expectOne('/api/contratos/simulacao').flush({ mensalidadesCentavos: [10000], totalCentavos: 10000, descontoPercentual: 0 });
+        ctrl.expectOne('/api/planos/p1/cobertura').flush([]);
+        f.detectChanges();
+        const el = f.nativeElement as HTMLElement;
+        expect(atual(el)).toContain('4. Revisão');
+        expect(el.querySelector('.notificacao.info')?.textContent).toContain('Contratação retomada');
+        expect(el.textContent).toContain('Continuamos de onde você parou.');
+        expect(el.textContent).toContain('Maria da Silva');
+        expect(JSON.parse(localStorage.getItem(chave)!)).toMatchObject({ etapa: 4, tutorId: 't1', animais: ['a1'], planoId: 'p1' });
+      });
+
+      it('com o contrato criado: volta para a assinatura, e "Começar do zero" limpa tudo', () => {
+        const { f, chave } = reabrir({ etapa: 5, tutorId: 't1', animais: ['a1'], planoId: 'p1', contratoId: 'c9' });
+        ctrl.expectOne('/api/contratos/c9').flush({ contrato: { ...contrato, id: 'c9', situacao: 'AGUARDANDO_ASSINATURA' }, historico: [], transicoes: [] });
+        ctrl.expectOne('/api/tutores/t1').flush(tutor);
+        ctrl.expectOne('/api/contratos/simulacao').flush({ mensalidadesCentavos: [10000, 9000], totalCentavos: 19000, descontoPercentual: 10 });
+        ctrl.expectOne('/api/contratos/c9/assinatura').flush(assinatura);
+        f.detectChanges();
+        const el = f.nativeElement as HTMLElement;
+        expect(atual(el)).toContain('5. Assinatura');
+        expect(el.textContent).toContain('VP-2026-0001');
+        expect(JSON.parse(localStorage.getItem(chave)!).contratoId).toBe('c9');
+
+        botao(el, 'Começar do zero').click();
+        f.detectChanges();
+        expect(atual(el)).toContain('1. Tutor');
+        expect(el.textContent).not.toContain('Contratação retomada');
+        expect(localStorage.getItem(chave)).toBeNull();
+      });
+
+      it('contrato que já ficou ativo não é retomado', () => {
+        const { f, chave } = reabrir({ etapa: 6, tutorId: 't1', animais: ['a1'], planoId: 'p1', contratoId: 'c9' });
+        ctrl.expectOne('/api/contratos/c9').flush({ contrato: { ...contrato, id: 'c9', situacao: 'ATIVO' }, historico: [], transicoes: [] });
+        f.detectChanges();
+        const el = f.nativeElement as HTMLElement;
+        expect(atual(el)).toContain('1. Tutor');
+        expect(el.textContent).not.toContain('Contratação retomada');
+        expect(localStorage.getItem(chave)).toBeNull();
+      });
+
+      it('rascunho velho (mais de um dia) é ignorado', () => {
+        const { f, chave } = reabrir({ etapa: 4, tutorId: 't1', animais: ['a1'], planoId: 'p1', salvoEm: Date.now() - 25 * 60 * 60 * 1000 });
+        f.detectChanges();
+        expect(atual(f.nativeElement as HTMLElement)).toContain('1. Tutor');
+        expect(localStorage.getItem(chave)).toBeNull();
+      });
     });
 
     it('sem tutor escolhido, começa em Tutor com a busca', () => {
@@ -356,26 +494,44 @@ describe('Contratos', () => {
       expect(textos()).not.toContain('Registrar assinatura manualmente');
     });
 
-    it('passagem com motivo pede o motivo e não envia sem ele', () => {
-      const f = abrir(detalhe('AGUARDANDO_PAGAMENTO', 'Aguardando pagamento', [{ situacao: 'ATIVO', rotulo: 'Ativo', exigeMotivo: true }]));
+    it('as ações ficam no menu de três pontinhos; ativar pelo pagamento e expirar não são da equipe', () => {
+      const f = abrir(
+        detalhe('AGUARDANDO_PAGAMENTO', 'Aguardando pagamento', [
+          { situacao: 'ATIVO', rotulo: 'Ativo', exigeMotivo: true },
+          { situacao: 'EXPIRADO', rotulo: 'Expirado', exigeMotivo: true },
+          { situacao: 'CANCELADO', rotulo: 'Cancelado', exigeMotivo: true },
+        ]),
+      );
       const el = f.nativeElement as HTMLElement;
-      (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Confirmar pagamento')) as HTMLButtonElement).click();
-      f.detectChanges();
-      expect(el.querySelector('#motivo')).not.toBeNull();
-      expect(el.textContent).toContain('confirmação é manual');
+      const botoes = () => Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim());
+      // Fechado: nenhuma ação solta no cartão.
+      expect(botoes()).not.toContain('Cancelar contrato');
+      expect(el.querySelector('.popover-acoes')).toBeNull();
 
-      const confirmar = () => (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Confirmar pagamento')) as HTMLButtonElement).click();
+      (el.querySelector('.mais-acoes') as HTMLButtonElement).click();
+      f.detectChanges();
+      const itens = Array.from(el.querySelectorAll('.popover-acoes [role=menuitem]')).map((b) => b.textContent?.trim());
+      expect(itens).toEqual(['Cancelar contrato']);
+
+      // Escolher a ação fecha o menu e pede o motivo; sem ele, nada é enviado.
+      (el.querySelector('.popover-acoes [role=menuitem]') as HTMLButtonElement).click();
+      f.detectChanges();
+      expect(el.querySelector('.popover-acoes')).toBeNull();
+      expect(el.querySelector('#motivo')).not.toBeNull();
+      expect(el.textContent).toContain('Informe o motivo do cancelamento');
+
+      const confirmar = () => (Array.from(el.querySelectorAll('.outras button')).find((b) => b.textContent?.includes('Cancelar contrato')) as HTMLButtonElement).click();
       confirmar();
       ctrl.expectNone('/api/contratos/c1/situacao');
       f.detectChanges();
-      expect(el.textContent).toContain('Informe o motivo');
+      expect(el.textContent).toContain('Informe o motivo.');
 
       const campo = el.querySelector('#motivo') as HTMLTextAreaElement;
-      campo.value = 'Pago no balcão';
+      campo.value = 'Tutor desistiu';
       campo.dispatchEvent(new Event('input'));
       confirmar();
       const req = ctrl.expectOne('/api/contratos/c1/situacao');
-      expect(req.request.body).toEqual({ destino: 'ATIVO', motivo: 'Pago no balcão' });
+      expect(req.request.body).toEqual({ destino: 'CANCELADO', motivo: 'Tutor desistiu' });
     });
 
     it('mostra as cobranças e, para a gestão com gateway simulado, os botões de simular', () => {
@@ -404,6 +560,188 @@ describe('Contratos', () => {
       (Array.from(el.querySelectorAll('button')).filter((b) => b.textContent?.trim() === 'Simular aprovação')[0] as HTMLButtonElement).click();
       const req = ctrl2.expectOne('/api/cobrancas/cb1/simular');
       expect(req.request.body).toEqual({ resultado: 'APROVADA', motivo: '' });
+    });
+
+    it('com cobrança recorrente mostra o link do cartão, deixa reenviar e não oferece simulação nem nova tentativa', () => {
+      TestBed.configureTestingModule({ providers: provedores({ id: 'c1' }) });
+      const ctrl2 = TestBed.inject(HttpTestingController);
+      TestBed.inject(AuthService).entrar('a@b.com', 's').subscribe();
+      ctrl2.expectOne('/api/auth/login').flush(sessaoDeTeste('GESTAO'));
+      const f = TestBed.createComponent(Contrato);
+      f.detectChanges();
+      ctrl2.expectOne('/api/cobrancas/gateway').flush({ nome: 'mercadopago', simulacao: false, recorrente: true });
+      ctrl2.expectOne('/api/contratos/c1').flush(detalhe('AGUARDANDO_PAGAMENTO', 'Aguardando pagamento', []));
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas').flush([
+        { id: 'cb0', contratoId: 'c1', competencia: '2026-10', valorCentavos: 19000, vencimento: '2026-10-16', situacao: 'RECUSADA', situacaoRotulo: 'Recusada', primeira: false, gateway: 'mercadopago', tentativas: 1, motivoDaRecusa: 'Cartão sem limite', criadaEm: '2026-10-16T12:00:00Z' },
+      ]);
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia').flush({
+        contratoId: 'c1',
+        gateway: 'mercadopago',
+        situacao: 'AGUARDANDO_PAGADOR',
+        situacaoRotulo: 'Aguardando o cartão do tutor',
+        link: 'https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc',
+        valorCentavos: 19000,
+        atualizadaEm: '2026-11-16T12:00:00Z',
+        mensagem: { texto: 'Cadastre pelo link', situacao: 'SIMULADA', situacaoRotulo: 'Simulada', canal: 'simulado', telefone: '11912345678', criadaEm: '2026-11-16T12:00:00Z' },
+      });
+      ctrl2.expectOne((r) => r.url === '/api/contratos/c1/assinatura').flush(null, { status: 404, statusText: 'Not Found' });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      const botoes = (): string[] => Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim() ?? '');
+      expect(el.textContent).toContain('Cartão do tutor');
+      expect(el.textContent).toContain('Aguardando o cartão do tutor');
+      expect(el.textContent).toContain('https://www.mercadopago.com.br/subscriptions/checkout?preapproval_id=abc');
+      expect(el.textContent).toContain('Cadastre pelo link');
+      expect(botoes()).toContain('Reenviar o link ao tutor');
+      expect(botoes()).not.toContain('Nova tentativa');
+      expect(botoes()).not.toContain('Simular aprovação');
+
+      (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Reenviar o link ao tutor') as HTMLButtonElement).click();
+      const req = ctrl2.expectOne((r) => r.method === 'POST' && r.url === '/api/cobrancas/recorrencia/link');
+      expect(req.request.params.get('contratoId')).toBe('c1');
+    });
+
+    it('verifica o pagamento no gateway, mostra o resultado e recarrega o contrato', () => {
+      TestBed.configureTestingModule({ providers: provedores({ id: 'c1' }) });
+      const ctrl2 = TestBed.inject(HttpTestingController);
+      TestBed.inject(AuthService).entrar('a@b.com', 's').subscribe();
+      ctrl2.expectOne('/api/auth/login').flush(sessaoDeTeste('GESTAO'));
+      const recorrencia = {
+        contratoId: 'c1',
+        gateway: 'mercadopago',
+        situacao: 'ATIVA',
+        situacaoRotulo: 'Ativa',
+        valorCentavos: 19000,
+        atualizadaEm: '2026-11-16T12:00:00Z',
+      };
+      const f = TestBed.createComponent(Contrato);
+      f.detectChanges();
+      ctrl2.expectOne('/api/cobrancas/gateway').flush({ nome: 'mercadopago', simulacao: false, recorrente: true });
+      ctrl2.expectOne('/api/contratos/c1').flush(detalhe('AGUARDANDO_PAGAMENTO', 'Aguardando pagamento', []));
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas').flush([]);
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia').flush(recorrencia);
+      ctrl2.expectOne((r) => r.url === '/api/contratos/c1/assinatura').flush(null, { status: 404, statusText: 'Not Found' });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+
+      (Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Verificar pagamento') as HTMLButtonElement).click();
+      const req = ctrl2.expectOne((r) => r.method === 'POST' && r.url === '/api/cobrancas/recorrencia/verificar');
+      expect(req.request.params.get('contratoId')).toBe('c1');
+      req.flush({ recorrencia, pagamento: 'APROVADO' });
+      ctrl2.expectOne('/api/contratos/c1').flush(detalhe('ATIVO', 'Ativo', []));
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas').flush([]);
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia').flush(recorrencia);
+      ctrl2.expectOne((r) => r.url === '/api/contratos/c1/assinatura').flush(null, { status: 404, statusText: 'Not Found' });
+      f.detectChanges();
+
+      expect(el.textContent).toContain('Última cobrança aprovada');
+    });
+
+    it('com cartão, o pagamento aparece sozinho, sem clicar em nada', () => {
+      vi.useFakeTimers();
+      try {
+        TestBed.configureTestingModule({ providers: provedores({ id: 'c1' }) });
+        const ctrl2 = TestBed.inject(HttpTestingController);
+        TestBed.inject(AuthService).entrar('a@b.com', 's').subscribe();
+        ctrl2.expectOne('/api/auth/login').flush(sessaoDeTeste('GESTAO'));
+        const recorrencia = { gateway: 'mercadopago', situacao: 'ATIVA', situacaoRotulo: 'Ativa', valorCentavos: 19000, atualizadaEm: '2026-11-16T12:00:00Z' };
+        const f = TestBed.createComponent(Contrato);
+        f.detectChanges();
+        ctrl2.expectOne('/api/cobrancas/gateway').flush({ nome: 'mercadopago', simulacao: false, recorrente: true });
+        ctrl2.expectOne('/api/contratos/c1').flush(detalhe('AGUARDANDO_PAGAMENTO', 'Aguardando pagamento', []));
+        ctrl2.expectOne((r) => r.url === '/api/cobrancas').flush([]);
+        ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia').flush(recorrencia);
+        ctrl2.expectOne((r) => r.url === '/api/contratos/c1/assinatura').flush(null, { status: 404, statusText: 'Not Found' });
+
+        // Voltar para a janela confere na hora, sem esperar o relógio.
+        window.dispatchEvent(new Event('focus'));
+        ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia/verificar').flush({ recorrencia, pagamento: 'NENHUM' });
+        ctrl2.expectNone('/api/contratos/c1');
+
+        vi.advanceTimersByTime(5000);
+        ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia/verificar').flush({ recorrencia, pagamento: 'APROVADO' });
+        ctrl2.expectOne('/api/contratos/c1').flush(detalhe('ATIVO', 'Ativo', []));
+        ctrl2.match((r) => r.url === '/api/cobrancas').forEach((q) => q.flush([]));
+        ctrl2.match((r) => r.url === '/api/cobrancas/recorrencia').forEach((q) => q.flush(recorrencia));
+        ctrl2.match((r) => r.url === '/api/contratos/c1/assinatura').forEach((q) => q.flush(null, { status: 404, statusText: 'Not Found' }));
+        f.detectChanges();
+        expect((f.nativeElement as HTMLElement).textContent).toContain('Pagamento confirmado.');
+
+        // Ativo: para de perguntar.
+        vi.advanceTimersByTime(20000);
+        ctrl2.expectNone((r) => r.url === '/api/cobrancas/recorrencia/verificar');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('pagamento recusado aparece em vermelho, nunca como sucesso', () => {
+      TestBed.configureTestingModule({ providers: provedores({ id: 'c1' }) });
+      const ctrl2 = TestBed.inject(HttpTestingController);
+      TestBed.inject(AuthService).entrar('a@b.com', 's').subscribe();
+      ctrl2.expectOne('/api/auth/login').flush(sessaoDeTeste('GESTAO'));
+      const recorrencia = { gateway: 'mercadopago', situacao: 'ATIVA', situacaoRotulo: 'Ativa', valorCentavos: 19000, atualizadaEm: '2026-11-16T12:00:00Z' };
+      const f = TestBed.createComponent(Contrato);
+      f.detectChanges();
+      ctrl2.expectOne('/api/cobrancas/gateway').flush({ nome: 'mercadopago', simulacao: false, recorrente: true });
+      ctrl2.expectOne('/api/contratos/c1').flush(detalhe('AGUARDANDO_PAGAMENTO', 'Aguardando pagamento', []));
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas').flush([]);
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia').flush(recorrencia);
+      ctrl2.expectOne((r) => r.url === '/api/contratos/c1/assinatura').flush(null, { status: 404, statusText: 'Not Found' });
+
+      window.dispatchEvent(new Event('focus'));
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia/verificar').flush({ recorrencia, pagamento: 'RECUSADO' });
+      f.detectChanges();
+
+      const el = f.nativeElement as HTMLElement;
+      expect(el.querySelector('.notificacao.erro')?.textContent).toContain('Pagamento recusado.');
+      expect(el.querySelector('.notificacao.ok')).toBeNull();
+    });
+
+    it('com cobrança recorrente e sem link ainda, a equipe pode gerá-lo', () => {
+      TestBed.configureTestingModule({ providers: provedores({ id: 'c1' }) });
+      const ctrl2 = TestBed.inject(HttpTestingController);
+      TestBed.inject(AuthService).entrar('a@b.com', 's').subscribe();
+      ctrl2.expectOne('/api/auth/login').flush(sessaoDeTeste('GESTAO'));
+      const f = TestBed.createComponent(Contrato);
+      f.detectChanges();
+      ctrl2.expectOne('/api/cobrancas/gateway').flush({ nome: 'mercadopago', simulacao: false, recorrente: true });
+      ctrl2.expectOne('/api/contratos/c1').flush(detalhe('AGUARDANDO_PAGAMENTO', 'Aguardando pagamento', []));
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas').flush([]);
+      ctrl2.expectOne((r) => r.url === '/api/cobrancas/recorrencia').flush(null, { status: 204, statusText: 'No Content' });
+      ctrl2.expectOne((r) => r.url === '/api/contratos/c1/assinatura').flush(null, { status: 404, statusText: 'Not Found' });
+      f.detectChanges();
+      const el = f.nativeElement as HTMLElement;
+      expect(el.textContent).toContain('Link de pagamento não gerado');
+      expect(Array.from(el.querySelectorAll('button')).map((b) => b.textContent?.trim())).toContain('Gerar e enviar o link de pagamento');
+    });
+
+    it('quando o tutor assina em outro aparelho, a tela se atualiza sozinha', () => {
+      vi.useFakeTimers();
+      try {
+        const enviada = { ...assinatura, contratoId: 'c1', provedor: 'proprio', simulacao: false };
+        const f = abrir(detalhe('AGUARDANDO_ASSINATURA', 'Aguardando assinatura', []), enviada);
+
+        // Ainda não assinou: só pergunta de novo, sem recarregar o resto.
+        vi.advanceTimersByTime(5000);
+        ctrl.expectOne('/api/contratos/c1/assinatura').flush(enviada);
+        ctrl.expectNone('/api/contratos/c1');
+
+        const assinada = { ...enviada, situacao: 'ASSINADA', situacaoRotulo: 'Assinada' };
+        vi.advanceTimersByTime(5000);
+        ctrl.expectOne('/api/contratos/c1/assinatura').flush(assinada);
+        ctrl.expectOne('/api/contratos/c1').flush(detalhe('AGUARDANDO_PAGAMENTO', 'Aguardando pagamento', []));
+        ctrl.match((r) => r.url === '/api/cobrancas').forEach((q) => q.flush([]));
+        ctrl.expectOne('/api/contratos/c1/assinatura').flush(assinada);
+        f.detectChanges();
+        expect((f.nativeElement as HTMLElement).textContent).toContain('Contrato assinado.');
+
+        // Assinado: para de perguntar.
+        vi.advanceTimersByTime(20000);
+        ctrl.expectNone('/api/contratos/c1/assinatura');
+      } finally {
+        vi.useRealTimers();
+      }
     });
 
     it('sem passagens permitidas não mostra o bloco de próximos passos', () => {

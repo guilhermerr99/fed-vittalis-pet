@@ -32,10 +32,10 @@
 
   <label class="row" style="align-items: flex-start; gap: 10px" for="aviso">
     <input id="aviso" type="checkbox" formControlName="aviso" style="margin-top: 3px" />
-    <span>O tutor foi informado sobre como a clínica usa os dados dele para administrar o plano.</span>
+    <span>Tutor informado sobre o uso dos dados (LGPD).</span>
   </label>
   @if (form.controls.aviso.touched && form.controls.aviso.invalid) {
-    <small class="erro">É preciso registrar essa ciência para cadastrar.</small>
+    <small class="erro">Confirmação obrigatória.</small>
   }
 
   <div class="row" style="justify-content: flex-end">

@@ -1,7 +1,8 @@
 <header class="ph">
   <div>
     <h1>Painel da clínica</h1>
-    <p>Como o plano está indo: dinheiro, contratos, uso e o que precisa de você hoje.</p>
+    <p>Receita, contratos, uso e pendências.</p>
+    <p>Valores brutos, exceto quando indicado como líquido.</p>
   </div>
   <div class="row">
     @if (painel(); as p) {
@@ -13,27 +14,58 @@
   </div>
 </header>
 
-@if (erro(); as mensagem) {
-  <p class="alert" role="alert">{{ mensagem }}</p>
-}
+<app-aviso tipo="erro" [texto]="erro()" />
 
 @if (painel(); as p) {
   <div class="painel">
     <section class="kpis" aria-label="Indicadores">
+      @let m = doMes();
       <article class="kpi destaque">
-        <span class="rotulo">Mensalidade recorrente</span>
+        <span class="rotulo">Previsto no mês (bruto)</span>
         <b class="valor num"><app-numero [valor]="p.indicadores.mensalidadeRecorrenteCentavos" formato="reais" /></b>
-        <span class="sub">por mês, de {{ p.indicadores.animaisCobertos }} animal(is) cobertos</span>
+        <span class="sub">{{ p.indicadores.animaisCobertos }} animal(is) cobertos</span>
       </article>
       <article class="kpi">
-        <span class="rotulo">Recebido neste mês</span>
+        <span class="rotulo">Recebido neste mês (bruto)</span>
         <b class="valor num"><app-numero [valor]="p.indicadores.receitaDoMesCentavos" formato="reais" /></b>
-        <span class="sub">{{ p.indicadores.aReceberNoMesCentavos | reais }} ainda a receber</span>
+        <span class="sub">Mensalidades pagas</span>
+      </article>
+      <article class="kpi">
+        <span class="rotulo">Líquido</span>
+        <b class="valor num">
+          @if (m.liquido === null) { — } @else { <app-numero [valor]="m.liquido" formato="reais" /> }
+        </b>
+        @if (m.semLiquido > 0) {
+          <span class="sub">{{ m.semLiquido | reais }} sem líquido informado</span>
+        } @else {
+          <span class="sub">Após as taxas</span>
+        }
+      </article>
+      <article class="kpi">
+        <span class="rotulo">Taxas</span>
+        <b class="valor num">
+          @if (m.taxa === null) { — } @else { <app-numero [valor]="m.taxa" formato="reais" /> }
+        </b>
+        @if (m.taxa === null) {
+          <span class="sub">Não informadas</span>
+        } @else {
+          <span class="sub">{{ m.percentual }}% do valor pago</span>
+        }
+      </article>
+      <article class="kpi">
+        <span class="rotulo">A receber</span>
+        <b class="valor num"><app-numero [valor]="p.indicadores.aReceberNoMesCentavos" formato="reais" /></b>
+        <span class="sub">Mensalidades em aberto no mês</span>
+      </article>
+      <article class="kpi">
+        <span class="rotulo">Coparticipação recebida</span>
+        <b class="valor num"><app-numero [valor]="p.indicadores.coparticipacaoRecebidaNoMesCentavos ?? 0" formato="reais" /></b>
+        <span class="sub">{{ p.indicadores.coparticipacaoPendenteCentavos | reais }} pendente</span>
       </article>
       <article class="kpi">
         <span class="rotulo">Contratos ativos</span>
         <b class="valor num"><app-numero [valor]="p.indicadores.contratosAtivos" /></b>
-        <span class="sub">{{ totalDeContratos() }} no total, em qualquer situação</span>
+        <span class="sub">{{ totalDeContratos() }} no total</span>
       </article>
       <article class="kpi" [class.alerta]="p.indicadores.contratosEmAtraso > 0">
         <span class="rotulo">Em atraso ou suspensos</span>
@@ -45,15 +77,35 @@
     <div class="duas">
       <section class="card stack" aria-label="Receita por mês">
         <div>
-          <h2>Receita por mês</h2>
+          <h2>Receita bruta por mês</h2>
           <p class="sub">Mensalidades pagas nos últimos seis meses.</p>
         </div>
         <app-barras [barras]="p.receitaPorMes" formato="reais" />
+        <ul class="liquidos">
+          @for (m of p.recebimentosPorMes; track m.mes) {
+            @if (m.brutoCentavos > 0) {
+              <li>
+                <span>{{ m.rotulo }}</span>
+                <span class="num">
+                  Bruto {{ m.brutoCentavos | reais }} ·
+                  @if (m.liquidoCentavos > 0) {
+                    líquido {{ m.liquidoCentavos | reais }}
+                    @if (m.semLiquidoCentavos > 0) {
+                      <span class="muted">(sem contar {{ m.semLiquidoCentavos | reais }})</span>
+                    }
+                  } @else {
+                    <span class="muted">líquido não informado</span>
+                  }
+                </span>
+              </li>
+            }
+          }
+        </ul>
       </section>
       <section class="card stack" aria-label="Contratos ativados por mês">
         <div>
           <h2>Contratos ativados</h2>
-          <p class="sub">Novos contratos que começaram a valer em cada mês.</p>
+          <p class="sub">Últimos seis meses.</p>
         </div>
         <app-barras [barras]="p.contratosAtivadosPorMes" />
       </section>
@@ -64,7 +116,7 @@
       <div class="row between wrap">
         <div>
           <h2>Vendas de planos</h2>
-          <p class="sub">Contratos que começaram a valer, pelo valor da mensalidade contratada (não pelo que já foi recebido).</p>
+          <p class="sub">Mensalidade bruta dos contratos ativados.</p>
         </div>
         <div class="abas" role="group" aria-label="Período das vendas">
           <button type="button" [attr.aria-pressed]="periodoDasVendas() === 'dia'" (click)="periodoDasVendas.set('dia')">Por dia</button>
@@ -97,7 +149,7 @@
             }
           </ul>
         } @else {
-          <p class="vazio-painel">Nenhum contrato começou a valer neste mês.</p>
+          <p class="vazio-painel">Nenhum contrato ativado no mês.</p>
         }
       </div>
     </section>
@@ -117,7 +169,7 @@
               <span class="num contagem">{{ s.valor }}</span>
             </li>
           } @empty {
-            <li class="sem-dados">Nenhum contrato ainda.</li>
+            <li class="sem-dados">Nenhum contrato.</li>
           }
         </ul>
         @if (semContratos() && comContratos().length) {
@@ -144,21 +196,20 @@
             }
           </ol>
         } @else {
-          <p class="vazio-painel">Ainda não há atendimentos concluídos neste período.</p>
+          <p class="vazio-painel">Nenhum atendimento no período.</p>
         }
         <div class="rodape-card">
           <span class="muted">{{ p.indicadores.atendimentosNoMes }} atendimento(s) concluído(s) neste mês</span>
-          @if (p.indicadores.coparticipacaoPendenteCentavos > 0) {
-            <span class="chip warn">{{ p.indicadores.coparticipacaoPendenteCentavos | reais }} em coparticipação pendente</span>
-          }
         </div>
       </section>
     </div>
 
+    <app-avaliacoes-dos-clientes />
+
     <section class="card stack" aria-label="Pontos de atenção">
       <div>
-        <h2>Precisa de atenção</h2>
-        <p class="sub">O que está esperando uma ação da gestão ou da equipe.</p>
+        <h2>Pendências</h2>
+        <p class="sub">Itens que exigem ação.</p>
       </div>
       @if (p.atencao.length) {
         <ul class="atencoes">
@@ -171,14 +222,14 @@
           }
         </ul>
       } @else {
-        <p class="tudo-certo">Tudo em dia. Nada espera por você agora.</p>
+        <p class="tudo-certo">Nenhuma pendência.</p>
       }
     </section>
   </div>
 } @else if (carregando()) {
   <div class="painel" aria-busy="true">
     <div class="kpis">
-      @for (i of [1, 2, 3, 4]; track i) {
+      @for (i of [1, 2, 3, 4, 5, 6, 7, 8]; track i) {
         <div class="kpi esqueleto"></div>
       }
     </div>

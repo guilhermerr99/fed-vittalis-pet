@@ -1,0 +1,246 @@
+/* A aba Meu plano: coberturas ou histórico, a busca e as coberturas agrupadas. */
+.seletor {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--surface-3);
+
+  button {
+    flex: 1;
+    min-height: 44px;
+    border: 0;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--ink-2);
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+      background var(--medio) var(--ease),
+      color var(--medio) var(--ease),
+      box-shadow var(--medio) var(--ease);
+  }
+
+  button[aria-pressed='true'] {
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 2px 8px -3px rgb(17 28 41 / 0.2);
+  }
+}
+
+/* O que está valendo no plano (cancelamento pedido, troca marcada, desconto): fica na página, não flutua como aviso. */
+.situacoes {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--surface);
+    box-shadow: 0 0 0 1px var(--line);
+    color: var(--ink-2);
+    font-size: 0.9rem;
+    line-height: 1.45;
+  }
+
+  app-icone {
+    flex: none;
+    margin-top: 1px;
+    color: var(--info);
+  }
+
+  b {
+    color: var(--ink);
+    font-weight: 700;
+  }
+}
+
+.busca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 50px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--ink-3);
+  cursor: text;
+  transition: box-shadow var(--rapido);
+
+  &:focus-within {
+    box-shadow: 0 0 0 2px var(--noite);
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    align-self: stretch;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    /* Abaixo de 16px o iPhone dá zoom na página ao tocar no campo. */
+    font-size: 16px;
+
+    &::placeholder {
+      color: var(--ink-3);
+    }
+  }
+}
+
+.grupo h3 span {
+  color: var(--ink-3);
+  font-weight: 500;
+}
+
+.resta {
+  flex: none;
+  max-width: 112px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+  line-height: 1.3;
+  color: var(--ink-2);
+
+  &.ok {
+    color: var(--ok);
+  }
+
+  &.bad {
+    color: var(--bad);
+  }
+}
+
+.nada {
+  text-align: center;
+  color: var(--ink-2);
+  overflow-wrap: anywhere;
+}
+
+.escolha-pet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+}
+
+.folha-contratos {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+
+  .fundo {
+    position: absolute;
+    inset: 0;
+    background: rgb(16 24 34 / 0.5);
+  }
+
+  .folha {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: var(--e3);
+    width: 100%;
+    max-width: 480px;
+    max-height: 90dvh;
+    overflow-y: auto;
+    padding: 22px 20px calc(20px + env(safe-area-inset-bottom));
+    background: var(--surface);
+    border-radius: 28px 28px 0 0;
+  }
+
+  h2 {
+    font-size: 20px;
+  }
+
+  .acoes {
+    flex: none;
+  }
+}
+
+.encerrados {
+  summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    padding: 0 20px;
+    background: var(--surface);
+    border-radius: 22px;
+    box-shadow: 0 0 0 1px rgb(17 28 41 / 0.05);
+    color: var(--ink-2);
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    small {
+      color: var(--ink-3);
+      font-size: inherit;
+      font-weight: 500;
+    }
+
+    app-icone {
+      transition: transform var(--medio) var(--ease);
+    }
+  }
+
+  &[open] summary app-icone {
+    transform: rotate(90deg);
+  }
+
+  .dentro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--e4);
+    padding-top: var(--e4);
+  }
+}
+
+/* A foto do pet: na carteirinha é um botão, com a câmera no canto; na fila de pets, ocupa o lugar da inicial. */
+.carteirinha .bicho button.avatar {
+  position: relative;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+
+  img {
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    object-fit: cover;
+  }
+
+  i {
+    position: absolute;
+    right: -7px;
+    bottom: -5px;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--ouro-claro);
+    box-shadow: 0 0 0 2px var(--noite);
+    color: var(--noite);
+  }
+}
+
+.pets button.com-foto::before {
+  content: '' / '';
+  background: var(--foto) center / cover;
+}

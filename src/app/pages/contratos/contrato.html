@@ -6,93 +6,227 @@
         <span [class]="'chip ' + classe(c.situacao)" style="vertical-align: middle; margin-left: 8px">{{ c.situacaoRotulo }}</span>
       }
     </h1>
-    <p>Dados do contrato, animais cobertos e o histórico de cada mudança de situação.</p>
+    @if (detalhe()?.contrato; as c) {
+      <p>
+        @if (c.tutor; as t) {
+          <a [routerLink]="['/tutores', t.id]">{{ t.nome }}</a> ·
+        }
+        Plano {{ c.planoNome }} · <span class="num">{{ c.mensalidadeTotalCentavos | reais }}</span> por mês
+      </p>
+    }
   </div>
-  <a routerLink="/contratos" class="btn btn-ghost">Voltar à lista</a>
+  <div class="row">
+    <a routerLink="/contratos" class="btn btn-ghost">Voltar à lista</a>
+    @if (detalhe()) {
+      <button type="button" class="btn btn-ghost" (click)="verContrato()">Ver contrato (PDF)</button>
+    }
+  </div>
 </header>
 
-<div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
-  @if (aviso(); as mensagem) {
-    <p class="alert ok" role="status">{{ mensagem }}</p>
-  }
+<app-aviso tipo="erro" [texto]="erro()" />
+<app-aviso [tipo]="aviso()?.tom ?? 'ok'" [texto]="aviso()?.texto ?? null" />
 
+<div class="stack">
   @if (detalhe(); as d) {
     @let c = d.contrato;
+    @let agora = situacaoAtual(c);
+    @let vivo = c.situacao !== 'CANCELADO' && c.situacao !== 'EXPIRADO';
 
-    <section class="card stack" aria-label="Dados do contrato">
-      <div class="row between">
-        <h2>Contrato</h2>
-        <button type="button" class="btn btn-ghost btn-sm" (click)="verContrato()">Ver contrato (PDF)</button>
+    <section [class]="'card stack agora ' + agora.tom" aria-label="Próximo passo">
+      <div>
+        <span class="rotulo">Próximo passo</span>
+        <h2>{{ agora.titulo }}</h2>
+        <p class="muted">{{ agora.texto }}</p>
+        @if (vivo && gateway()?.recorrente && !recorrencia() && c.situacao === 'AGUARDANDO_PAGAMENTO') {
+          <p class="muted">
+            Link de pagamento não gerado. Exige o e-mail do tutor.
+          </p>
+        }
       </div>
-      <dl class="dados">
-        <div>
-          <dt>Tutor</dt>
-          <dd>
-            @if (c.tutor; as t) {
-              <a [routerLink]="['/tutores', t.id]">{{ t.nome }}</a>
-              <div class="muted num" style="white-space: nowrap">{{ t.cpfMascarado }}</div>
-              <div class="muted num" style="white-space: nowrap">{{ telefone(t.telefone) }}</div>
-            } @else {
-              —
+
+      @if (vivo && assinatura()?.situacao === 'ENVIADA') {
+        <div class="bloco-acao">
+          <div class="par-link">
+            <app-icone nome="link" [tamanho]="16" />
+            <a [href]="assinatura()!.link" target="_blank" rel="noopener" class="link-assinatura num">{{ assinatura()!.link }}</a>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="copiarLink()">{{ linkCopiado() ? 'Link copiado' : 'Copiar link' }}</button>
+          </div>
+          <div class="row">
+            <button type="button" class="btn btn-primary btn-sm" [disabled]="salvando()" (click)="verificarAssinatura()">Verificar assinatura</button>
+            @if (assinatura()!.simulacao) {
+              <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="simularAssinatura()">Simular assinatura do tutor</button>
             }
-          </dd>
+          </div>
         </div>
-        <div>
-          <dt>Plano</dt>
-          <dd>{{ c.planoNome }}<div class="muted num">{{ c.planoMensalidadeCentavos | reais }} por animal</div></dd>
+      }
+
+      @if (c.situacao === 'RASCUNHO' && !assinatura()) {
+        <div class="row">
+          <button type="button" class="btn btn-primary" [disabled]="salvando()" (click)="enviarParaAssinatura()">
+            {{ salvando() ? 'Enviando…' : 'Enviar para assinatura' }}
+          </button>
         </div>
-        <div><dt>Contratado em</dt><dd class="num">{{ c.dataContratacao | date: 'dd/MM/yyyy' }}</dd></div>
-        <div><dt>Desconto do segundo animal</dt><dd class="num">{{ c.descontoPercentual }}%</dd></div>
-        @if (c.animais.length > 2) {
-          <div><dt>Desconto do terceiro em diante</dt><dd class="num">{{ descontoDoTerceiro(c) }}%</dd></div>
+      }
+
+      @if (vivo && gateway()?.recorrente) {
+        @if (recorrencia(); as r) {
+          <div class="bloco-acao">
+            @if (r.situacao === 'AGUARDANDO_PAGADOR' && r.link) {
+              <div class="par-link">
+                <app-icone nome="link" [tamanho]="16" />
+                <a [href]="r.link" target="_blank" rel="noopener" class="link-assinatura num">{{ r.link }}</a>
+                <button type="button" class="btn btn-ghost btn-sm" (click)="copiarLinkDoCartao()">{{ linkDoCartaoCopiado() ? 'Link copiado' : 'Copiar link' }}</button>
+              </div>
+            }
+            <div class="row">
+              <button type="button" [class]="c.situacao === 'ATIVO' ? 'btn btn-ghost btn-sm' : 'btn btn-primary btn-sm'" [disabled]="salvando()" (click)="verificarPagamento()">Verificar pagamento</button>
+              @if (r.situacao === 'AGUARDANDO_PAGADOR' && r.link) {
+                <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="enviarLinkDoCartao()">Reenviar o link ao tutor</button>
+              }
+            </div>
+          </div>
+        } @else if (c.situacao === 'AGUARDANDO_PAGAMENTO') {
+          <div class="row">
+            <button type="button" class="btn btn-primary" [disabled]="salvando()" (click)="enviarLinkDoCartao()">Gerar e enviar o link de pagamento</button>
+          </div>
         }
-        <div><dt>Cadastrado por</dt><dd>{{ c.criadoPor || '—' }}</dd></div>
-        @if (c.expiraEm) {
-          <div><dt>Link de assinatura vale até</dt><dd class="num">{{ c.expiraEm | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+      } @else if (c.situacao === 'AGUARDANDO_PAGAMENTO' && cobrancas().length) {
+        <div class="row">
+          <button type="button" class="btn btn-primary" (click)="aba.set('pagamentos')">Ver as cobranças</button>
+        </div>
+      }
+
+      @if (visiveis(d).length) {
+        <div class="acoes-menu">
+          <button
+            type="button"
+            class="mais-acoes"
+            aria-label="Mais ações do contrato"
+            aria-haspopup="menu"
+            [attr.aria-expanded]="menuAcoes()"
+            [disabled]="salvando()"
+            (click)="alternarMenu($event)"
+          >
+            <app-icone nome="maisOpcoes" [tamanho]="18" />
+          </button>
+          @if (menuAcoes()) {
+            <div class="popover-acoes" role="menu">
+              @for (t of visiveis(d); track t.situacao) {
+                <button type="button" role="menuitem" [class.perigo]="t.situacao === 'CANCELADO'" (click)="escolherDoMenu(t)">
+                  {{ rotuloDaAcao(t.situacao, c.situacao) }}
+                </button>
+              }
+            </div>
+          }
+        </div>
+
+        @if (acao(); as t) {
+          <div class="outras">
+            <div class="stack">
+              <p class="muted">{{ ajuda(t.situacao, c.situacao) }}</p>
+              <div class="field">
+                <label for="motivo">Motivo</label>
+                <textarea id="motivo" class="inp" style="min-height: 90px" [formControl]="motivo" maxlength="240"></textarea>
+                @if (motivo.touched && !motivo.value.trim()) {
+                  <small class="erro">Informe o motivo.</small>
+                }
+              </div>
+              <div class="row" style="justify-content: flex-end">
+                <button type="button" class="btn btn-ghost" (click)="desistir()">Voltar</button>
+                <button type="button" [class]="t.situacao === 'CANCELADO' ? 'btn btn-danger' : 'btn btn-primary'" [disabled]="salvando()" (click)="confirmar()">
+                  {{ salvando() ? 'Salvando…' : rotuloDaAcao(t.situacao, c.situacao) }}
+                </button>
+              </div>
+            </div>
+          </div>
         }
-        @if (c.ativadoEm) {
-          <div><dt>Ativo desde</dt><dd class="num">{{ c.ativadoEm | date: 'dd/MM/yyyy' }}</dd></div>
-          <div><dt>Vigência até</dt><dd class="num">{{ c.vigenciaFim | date: 'dd/MM/yyyy' }}</dd></div>
-        }
-      </dl>
+      }
     </section>
 
-    <section class="stack" aria-label="Animais e valores">
-      <h2>Animais e valores</h2>
-      <div class="tbl">
-        <table>
-          <thead>
-            <tr>
-              <th>Animal</th>
-              <th>Espécie</th>
-              <th>A carência começa em</th>
-              <th class="dir">Mensalidade</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (a of c.animais; track a.id; let i = $index) {
+    <nav class="abas" aria-label="Partes do contrato">
+      @for (item of abas; track item.id) {
+        <button type="button" [attr.aria-pressed]="aba() === item.id" (click)="aba.set(item.id)">
+          {{ item.rotulo }}
+          @if (item.id === 'pagamentos' && cobrancas().length) {
+            ({{ cobrancas().length }})
+          }
+        </button>
+      }
+    </nav>
+
+    <div class="stack" [hidden]="aba() !== 'resumo'">
+      <app-pedidos-do-cliente [contratoId]="c.id" [situacao]="c.situacao" />
+
+      <section class="card stack" aria-label="Dados do contrato">
+        <h2>Dados do contrato</h2>
+        <dl class="dados">
+          <div>
+            <dt>Tutor</dt>
+            <dd>
+              @if (c.tutor; as t) {
+                <a [routerLink]="['/tutores', t.id]">{{ t.nome }}</a>
+                <div class="muted num" style="white-space: nowrap">{{ t.cpfMascarado }}</div>
+                <div class="muted num" style="white-space: nowrap">{{ telefone(t.telefone) }}</div>
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          <div>
+            <dt>Plano</dt>
+            <dd>{{ c.planoNome }}<div class="muted num">{{ c.planoMensalidadeCentavos | reais }} por animal</div></dd>
+          </div>
+          <div><dt>Contratado em</dt><dd class="num">{{ c.dataContratacao | date: 'dd/MM/yyyy' }}</dd></div>
+          <div><dt>Desconto do segundo animal</dt><dd class="num">{{ c.descontoPercentual }}%</dd></div>
+          @if (c.animais.length > 2) {
+            <div><dt>Desconto do terceiro em diante</dt><dd class="num">{{ descontoDoTerceiro(c) }}%</dd></div>
+          }
+          <div><dt>Cadastrado por</dt><dd>{{ c.criadoPor || '—' }}</dd></div>
+          @if (c.expiraEm) {
+            <div><dt>Link de assinatura vale até</dt><dd class="num">{{ c.expiraEm | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
+          }
+          @if (c.ativadoEm) {
+            <div><dt>Ativo desde</dt><dd class="num">{{ c.ativadoEm | date: 'dd/MM/yyyy' }}</dd></div>
+            <div><dt>Vigência até</dt><dd class="num">{{ c.vigenciaFim | date: 'dd/MM/yyyy' }}</dd></div>
+          }
+        </dl>
+      </section>
+
+      <section class="stack" aria-label="Animais e valores">
+        <h2>Animais e valores</h2>
+        <div class="tbl">
+          <table>
+            <thead>
               <tr>
-                <td><b>{{ a.nome }}</b><span class="muted"> · {{ i + 1 }}º animal</span></td>
-                <td>{{ a.especie ? especie(a.especie) : '—' }}{{ a.raca ? ' · ' + a.raca : '' }}</td>
-                <td class="num">{{ a.inicioCarencia ? (a.inicioCarencia | date: 'dd/MM/yyyy') : 'Quando o contrato ficar ativo' }}</td>
-                <td class="num dir">{{ a.mensalidadeCentavos | reais }}</td>
+                <th>Animal</th>
+                <th>Espécie</th>
+                <th>A carência começa em</th>
+                <th class="dir">Mensalidade</th>
               </tr>
-            }
-          </tbody>
-          <tfoot>
-            <tr>
-              <td colspan="3"><b>Total por mês</b></td>
-              <td class="num dir"><b>{{ c.mensalidadeTotalCentavos | reais }}</b></td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
-    </section>
+            </thead>
+            <tbody>
+              @for (a of pagAnimais.itens(); track a.id; let i = $index) {
+                <tr>
+                  <td><b>{{ a.nome }}</b><span class="muted"> · {{ pagAnimais.inicio() + i + 1 }}º animal</span></td>
+                  <td>{{ a.especie ? especie(a.especie) : '—' }}{{ a.raca ? ' · ' + a.raca : '' }}</td>
+                  <td class="num">{{ a.inicioCarencia ? (a.inicioCarencia | date: 'dd/MM/yyyy') : 'Quando o contrato ficar ativo' }}</td>
+                  <td class="num dir">{{ a.mensalidadeCentavos | reais }}</td>
+                </tr>
+              }
+            </tbody>
+            <tfoot>
+              <tr>
+                <td colspan="3"><b>Total por mês</b></td>
+                <td class="num dir"><b>{{ c.mensalidadeTotalCentavos | reais }}</b></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <app-paginacao [de]="pagAnimais" rotulo="animais" />
+      </section>
+    </div>
 
-    @if (c.situacao === 'RASCUNHO' || assinatura(); as a) {
+    <div class="stack" [hidden]="aba() !== 'assinatura'">
       <section class="card stack" aria-label="Assinatura eletrônica">
         <div class="row between">
           <h2>Assinatura eletrônica</h2>
@@ -107,7 +241,7 @@
             @if (a.assinadaEm) {
               <div><dt>Assinada em</dt><dd class="num">{{ a.assinadaEm | date: 'dd/MM/yyyy HH:mm' }}</dd></div>
             }
-            <div><dt>Provedor</dt><dd>{{ a.simulacao ? 'Simulado (modo de teste)' : a.provedor }}</dd></div>
+            <div><dt>Provedor</dt><dd>{{ a.simulacao ? 'Simulado (modo de teste)' : a.provedor === 'proprio' ? 'Assinatura própria' : a.provedor }}</dd></div>
           </dl>
 
           @if (a.mensagem; as m) {
@@ -115,184 +249,179 @@
               <span class="rotulo">
                 Mensagem ao tutor ·
                 @if (m.situacao === 'SIMULADA') {
-                  registrada, não enviada (WhatsApp ainda não está ligado)
+                  não enviada (WhatsApp inativo)
                 } @else if (m.situacao === 'ENVIADA') {
                   enviada pelo WhatsApp da clínica
                 } @else {
-                  o envio falhou: copie o link e mande ao tutor
+                  falha no envio: envie o link ao tutor
                 }
               </span>
               <div class="balao">{{ m.texto }}</div>
             </div>
           }
+        } @else {
+          <p class="muted">Assinatura não enviada.</p>
+        }
+      </section>
+    </div>
 
-          @if (a.situacao === 'ENVIADA') {
-            <div class="par-link">
-              <a [href]="a.link" target="_blank" rel="noopener" class="link-assinatura num">{{ a.link }}</a>
-              <button type="button" class="btn btn-ghost btn-sm" (click)="copiarLink()">{{ linkCopiado() ? 'Link copiado' : 'Copiar link' }}</button>
-            </div>
-            <div class="row">
-              <button type="button" class="btn btn-primary" [disabled]="salvando()" (click)="verificarAssinatura()">Verificar assinatura</button>
-              @if (a.simulacao) {
-                <button type="button" class="btn btn-ghost" [disabled]="salvando()" (click)="simularAssinatura()">Simular assinatura do tutor</button>
+    <div class="stack" [hidden]="aba() !== 'pagamentos'">
+      @if (cobrancas().length || (gateway() && c.situacao === 'AGUARDANDO_PAGAMENTO')) {
+        <section class="stack" aria-label="Cobranças">
+          <div class="row between">
+            <h2>Cobranças</h2>
+            @if (gateway(); as g) {
+              <span class="chip" [class.warn]="g.simulacao" title="Gateway de pagamento em uso">
+                Gateway: {{ g.nome }}{{ g.simulacao ? ' (de teste, ninguém é cobrado)' : '' }}
+              </span>
+            }
+          </div>
+
+          @if (gateway()?.recorrente) {
+            <div class="card stack" aria-label="Cartão do tutor">
+              <div class="row between">
+                <h3>Cartão do tutor</h3>
+                @if (recorrencia(); as r) {
+                  <span [class]="'chip ' + (r.situacao === 'ATIVA' ? 'ok' : r.situacao === 'AGUARDANDO_PAGADOR' ? 'info' : 'warn')">{{ r.situacaoRotulo }}</span>
+                }
+              </div>
+
+              @if (recorrencia(); as r) {
+                <p class="muted">
+                  @if (r.situacao === 'ATIVA') {
+                    Cobrança mensal de {{ r.valorCentavos | reais }} no cartão.
+                  } @else if (r.situacao === 'AGUARDANDO_PAGADOR') {
+                    Cartão não cadastrado. O contrato é ativado com a primeira cobrança de {{ r.valorCentavos | reais }}.
+                  } @else {
+                    Cobrança recorrente {{ r.situacaoRotulo.toLowerCase() }}. Sem cobranças até a regularização.
+                  }
+                </p>
+
+                @if (r.mensagem; as m) {
+                  <div class="mensagem">
+                    <span class="rotulo">
+                      Mensagem ao tutor ·
+                      @if (m.situacao === 'SIMULADA') {
+                        não enviada (WhatsApp inativo)
+                      } @else if (m.situacao === 'ENVIADA') {
+                        enviada pelo WhatsApp da clínica
+                      } @else {
+                        falha no envio: envie o link ao tutor
+                      }
+                    </span>
+                    <div class="balao">{{ m.texto }}</div>
+                  </div>
+                }
+              } @else if (c.situacao === 'AGUARDANDO_PAGAMENTO') {
+                <p class="muted">Cartão ainda não solicitado.</p>
+              } @else {
+                <p class="muted">Sem cobrança recorrente neste contrato.</p>
               }
             </div>
           }
-        } @else {
-          <p class="muted">
-            O sistema gera o PDF do contrato e do termo da LGPD e manda o link de assinatura ao tutor pelo WhatsApp da clínica. Quando o tutor assinar, o contrato
-            passa sozinho para aguardando pagamento.
-          </p>
-          <div class="row">
-            <button type="button" class="btn btn-primary" [disabled]="salvando()" (click)="enviarParaAssinatura()">
-              {{ salvando() ? 'Enviando…' : 'Enviar para assinatura' }}
-            </button>
-          </div>
-        }
-      </section>
-    }
 
-    @if (cobrancas().length || (gateway() && c.situacao === 'AGUARDANDO_PAGAMENTO')) {
-      <section class="stack" aria-label="Cobranças">
-        <div class="row between">
-          <h2>Cobranças</h2>
-          @if (gateway(); as g) {
-            <span class="chip" [class.warn]="g.simulacao" title="Gateway de pagamento em uso">
-              Gateway: {{ g.nome }}{{ g.simulacao ? ' (de teste, ninguém é cobrado)' : '' }}
-            </span>
+          @if (recusando(); as r) {
+            <div class="card stack">
+              <h3>Simular recusa de {{ mes(r.competencia) }}</h3>
+              <div class="field">
+                <label for="motivo-recusa">Motivo informado pelo gateway</label>
+                <input id="motivo-recusa" class="inp" [formControl]="motivoDaRecusa" maxlength="240" placeholder="Ex.: cartão sem limite" autocomplete="off" />
+              </div>
+              <div class="row" style="justify-content: flex-end">
+                <button type="button" class="btn btn-ghost" (click)="recusando.set(null)">Voltar</button>
+                <button type="button" class="btn btn-danger" [disabled]="salvando()" (click)="simular(r, 'RECUSADA')">Simular recusa</button>
+              </div>
+            </div>
           }
-        </div>
 
-        @if (recusando(); as r) {
-          <div class="card stack">
-            <h3>Simular recusa de {{ mes(r.competencia) }}</h3>
-            <div class="field">
-              <label for="motivo-recusa">Motivo informado pelo gateway</label>
-              <input id="motivo-recusa" class="inp" [formControl]="motivoDaRecusa" maxlength="240" placeholder="Ex.: cartão sem limite" autocomplete="off" />
-            </div>
-            <div class="row" style="justify-content: flex-end">
-              <button type="button" class="btn btn-ghost" (click)="recusando.set(null)">Voltar</button>
-              <button type="button" class="btn btn-danger" [disabled]="salvando()" (click)="simular(r, 'RECUSADA')">Simular recusa</button>
-            </div>
+          <div class="tbl">
+            <table>
+              <thead>
+                <tr>
+                  <th>Mês</th>
+                  <th>Vencimento</th>
+                  <th class="dir">Valor</th>
+                  <th>Situação</th>
+                  <th>Detalhes</th>
+                  <th><span class="sr">Ações</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (cb of pagCobrancas.itens(); track cb.id) {
+                  <tr>
+                    <td class="num" style="white-space: nowrap">{{ mes(cb.competencia) }}{{ cb.primeira ? ' · primeira' : '' }}</td>
+                    <td class="num">{{ cb.vencimento | date: 'dd/MM/yyyy' }}</td>
+                    <td class="num dir">{{ cb.valorCentavos | reais }}</td>
+                    <td><span [class]="'chip ' + classeCobranca(cb.situacao)">{{ cb.situacaoRotulo }}</span></td>
+                    <td class="muted">
+                      @if (cb.situacao === 'PAGA') {
+                        {{ cb.formaRotulo }} · {{ cb.pagaEm | date: 'dd/MM/yyyy HH:mm' }}
+                      } @else if (cb.situacao === 'RECUSADA') {
+                        {{ cb.motivoDaRecusa }}
+                      } @else {
+                        <span class="num" style="white-space: nowrap">{{ cb.idNoGateway }}</span>
+                      }
+                      @if (cb.tentativas > 1) {
+                        · {{ cb.tentativas }} tentativas
+                      }
+                    </td>
+                    <td class="dir">
+                      @if (cb.situacao === 'RECUSADA' && !gateway()?.recorrente) {
+                        <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="novaTentativa(cb)">Nova tentativa</button>
+                      }
+                      @if (ehGestao() && gateway()?.simulacao && (cb.situacao === 'PENDENTE' || cb.situacao === 'RECUSADA')) {
+                        <button type="button" class="btn btn-primary btn-sm" [disabled]="salvando()" (click)="simular(cb, 'APROVADA')">Simular aprovação</button>
+                        @if (cb.situacao === 'PENDENTE') {
+                          <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="simular(cb, 'RECUSADA')">Simular recusa</button>
+                        }
+                      }
+                    </td>
+                  </tr>
+                } @empty {
+                  <tr>
+                    <td colspan="6" class="vazio">Nenhuma cobrança.</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
           </div>
-        }
+          <app-paginacao [de]="pagCobrancas" rotulo="cobranças" />
+        </section>
+      } @else {
+        <section class="card">
+          <p class="muted">Nenhuma cobrança.</p>
+        </section>
+      }
+    </div>
 
+    <div class="stack" [hidden]="aba() !== 'historico'">
+      <section class="stack" aria-label="Histórico">
+        <h2>Histórico</h2>
         <div class="tbl">
           <table>
             <thead>
               <tr>
-                <th>Mês</th>
-                <th>Vencimento</th>
-                <th class="dir">Valor</th>
-                <th>Situação</th>
-                <th>Detalhes</th>
-                <th><span class="sr">Ações</span></th>
+                <th>Quando</th>
+                <th>Mudança</th>
+                <th>Por</th>
+                <th>Motivo</th>
               </tr>
             </thead>
             <tbody>
-              @for (cb of cobrancas(); track cb.id) {
+              @for (h of pagHistorico.itens(); track h.quando + h.para) {
                 <tr>
-                  <td class="num" style="white-space: nowrap">{{ mes(cb.competencia) }}{{ cb.primeira ? ' · primeira' : '' }}</td>
-                  <td class="num">{{ cb.vencimento | date: 'dd/MM/yyyy' }}</td>
-                  <td class="num dir">{{ cb.valorCentavos | reais }}</td>
-                  <td><span [class]="'chip ' + classeCobranca(cb.situacao)">{{ cb.situacaoRotulo }}</span></td>
-                  <td class="muted">
-                    @if (cb.situacao === 'PAGA') {
-                      {{ cb.formaRotulo }} · {{ cb.pagaEm | date: 'dd/MM/yyyy HH:mm' }}
-                    } @else if (cb.situacao === 'RECUSADA') {
-                      {{ cb.motivoDaRecusa }}
-                    } @else {
-                      <span class="num" style="white-space: nowrap">{{ cb.idNoGateway }}</span>
-                    }
-                    @if (cb.tentativas > 1) {
-                      · {{ cb.tentativas }} tentativas
-                    }
-                  </td>
-                  <td class="dir">
-                    @if (cb.situacao === 'RECUSADA') {
-                      <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="novaTentativa(cb)">Nova tentativa</button>
-                    }
-                    @if (ehGestao() && gateway()?.simulacao && (cb.situacao === 'PENDENTE' || cb.situacao === 'RECUSADA')) {
-                      <button type="button" class="btn btn-primary btn-sm" [disabled]="salvando()" (click)="simular(cb, 'APROVADA')">Simular aprovação</button>
-                      @if (cb.situacao === 'PENDENTE') {
-                        <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="simular(cb, 'RECUSADA')">Simular recusa</button>
-                      }
-                    }
-                  </td>
-                </tr>
-              } @empty {
-                <tr>
-                  <td colspan="6" class="vazio">Ainda não há cobranças. A primeira nasce quando o contrato passa a aguardar o pagamento.</td>
+                  <td class="num">{{ h.quando | date: 'dd/MM/yyyy HH:mm' }}</td>
+                  <td>{{ h.de ? h.de + ' → ' : '' }}<b>{{ h.para }}</b></td>
+                  <td>{{ h.por ?? '—' }}</td>
+                  <td class="muted">{{ h.motivo || '—' }}</td>
                 </tr>
               }
             </tbody>
           </table>
         </div>
+        <app-paginacao [de]="pagHistorico" rotulo="registros" />
       </section>
-    }
-
-    @if (visiveis(d).length) {
-      <section class="card stack" aria-label="Ações do contrato">
-        <h2>Próximos passos</h2>
-        @if (acao(); as t) {
-          <div class="stack">
-            <p class="muted">{{ ajuda(t.situacao, c.situacao) }}</p>
-            <div class="field">
-              <label for="motivo">Motivo</label>
-              <textarea id="motivo" class="inp" style="min-height: 90px" [formControl]="motivo" maxlength="240"></textarea>
-              @if (motivo.touched && !motivo.value.trim()) {
-                <small class="erro">Informe o motivo.</small>
-              }
-            </div>
-            <div class="row" style="justify-content: flex-end">
-              <button type="button" class="btn btn-ghost" (click)="desistir()">Voltar</button>
-              <button type="button" [class]="t.situacao === 'CANCELADO' ? 'btn btn-danger' : 'btn btn-primary'" [disabled]="salvando()" (click)="confirmar()">
-                {{ salvando() ? 'Salvando…' : rotuloDaAcao(t.situacao, c.situacao) }}
-              </button>
-            </div>
-          </div>
-        } @else {
-          <div class="row">
-            @for (t of visiveis(d); track t.situacao) {
-              <button
-                type="button"
-                [class]="t.situacao === 'CANCELADO' ? 'btn btn-danger' : 'btn btn-primary'"
-                [disabled]="salvando()"
-                (click)="escolher(t)"
-              >
-                {{ rotuloDaAcao(t.situacao, c.situacao) }}
-              </button>
-            }
-          </div>
-        }
-      </section>
-    }
-
-    <section class="stack" aria-label="Histórico">
-      <h2>Histórico</h2>
-      <div class="tbl">
-        <table>
-          <thead>
-            <tr>
-              <th>Quando</th>
-              <th>Mudança</th>
-              <th>Por</th>
-              <th>Motivo</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (h of d.historico; track h.quando + h.para) {
-              <tr>
-                <td class="num">{{ h.quando | date: 'dd/MM/yyyy HH:mm' }}</td>
-                <td>{{ h.de ? h.de + ' → ' : '' }}<b>{{ h.para }}</b></td>
-                <td>{{ h.por ?? '—' }}</td>
-                <td class="muted">{{ h.motivo || '—' }}</td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
-    </section>
+    </div>
   } @else {
     <p class="muted">{{ carregando() ? 'Carregando…' : '' }}</p>
   }

@@ -234,4 +234,30 @@ describe('Planos e coberturas', () => {
     digitar('g-suspensao', '20');
     expect(el.querySelector('.barra-de-rascunho')?.textContent).toContain('1 alteração');
   });
+
+  it('animais e dias de aviso se marcam em checkbox, e o cancelamento por atraso se escolhe num select', () => {
+    botao('Regras gerais').click();
+    f.detectChanges();
+    const marcar = (texto: string) => {
+      const rotulo = Array.from(el.querySelectorAll('.escolhas label')).find((l) => l.textContent?.trim() === texto);
+      rotulo!.querySelector('input')!.click();
+      f.detectChanges();
+    };
+    marcar('Gato');
+    marcar('Coelho');
+    marcar('3 dias depois');
+    marcar('10 dias depois');
+    const prazo = el.querySelector('#g-cancelamento') as HTMLSelectElement;
+    prazo.value = '60';
+    prazo.dispatchEvent(new Event('change'));
+    f.detectChanges();
+
+    botao('Revisar e aplicar').click();
+    const corpo = ctrl.expectOne('/api/configuracao/revisao').request.body;
+    expect(corpo.parametros).toMatchObject({
+      especiesAceitas: ['cao', 'coelho'],
+      atrasoDiasAvisos: [0, 7, 10],
+      atrasoDiasCancelamento: 60,
+    });
+  });
 });

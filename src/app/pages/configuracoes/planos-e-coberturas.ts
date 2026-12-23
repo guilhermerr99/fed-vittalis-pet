@@ -1,3 +1,5 @@
+import { RegrasDoCliente } from './regras-do-cliente';
+import { WhatsappDaClinica } from './whatsapp-da-clinica';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ReaisPipe, formatarReais, reaisParaCentavos } from '../../shared/dinheiro';
@@ -20,8 +22,12 @@ import {
   analisarRascunho,
   chaveDaCelula,
   inteiro,
+  lerDias,
   rascunhoDe,
 } from './rascunho';
+import { Aviso } from '../../shared/aviso';
+import { CampoData } from '../../shared/campo-data';
+import { Paginacao, paginar } from '../../shared/paginacao';
 
 type Aba = 'cobertura' | 'procedimentos' | 'gerais';
 
@@ -40,7 +46,7 @@ const GRUPOS_DA_REVISAO: { area: string; titulo: string }[] = [
 
 @Component({
   selector: 'app-planos-e-coberturas',
-  imports: [RouterLink, ReaisPipe],
+  imports: [RegrasDoCliente, WhatsappDaClinica, RouterLink, ReaisPipe, Aviso, Paginacao, CampoData],
   templateUrl: './planos-e-coberturas.html',
   host: {
     '(window:beforeunload)': 'avisarAntesDeSair($event)',
@@ -83,16 +89,21 @@ export class PlanosECoberturas implements OnInit {
   protected readonly planos = computed(() => this.rascunho()?.planos ?? []);
   protected readonly procedimentos = computed(() => this.rascunho()?.procedimentos ?? []);
 
-  /** Procedimentos ativos agrupados por categoria, para as linhas da matriz. */
+  protected readonly pagProcedimentos = paginar(this.procedimentos);
+  protected readonly pagMatriz = paginar(() =>
+    this.procedimentos()
+      .filter((p) => p.ativo)
+      .sort((a, b) => (a.categoria || 'outros').localeCompare(b.categoria || 'outros', 'pt-BR') || a.nome.localeCompare(b.nome, 'pt-BR')),
+  );
+
+  /** Os procedimentos ativos desta página, agrupados por categoria, para as linhas da matriz. */
   protected readonly grupos = computed(() => {
     const porCategoria = new Map<string, ProcedimentoEmEdicao[]>();
-    for (const p of this.procedimentos().filter((x) => x.ativo)) {
+    for (const p of this.pagMatriz.itens()) {
       const categoria = p.categoria || 'outros';
       porCategoria.set(categoria, [...(porCategoria.get(categoria) ?? []), p]);
     }
-    return [...porCategoria.entries()]
-      .sort(([a], [b]) => a.localeCompare(b, 'pt-BR'))
-      .map(([categoria, itens]) => ({ categoria, itens: itens.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')) }));
+    return [...porCategoria.entries()].map(([categoria, itens]) => ({ categoria, itens }));
   });
 
   protected readonly categorias = computed(() => [...new Set(this.procedimentos().map((p) => p.categoria).filter(Boolean))].sort());
@@ -103,6 +114,31 @@ export class PlanosECoberturas implements OnInit {
       .map((e) => e.trim().toLowerCase())
       .filter(Boolean),
   );
+
+  /** As opções de marcar incluem o que já está gravado, para um valor fora da lista não sumir da tela. */
+  protected readonly especiesParaMarcar = computed(() => [
+    ...new Set(['cao', 'gato', 'coelho', 'ave', 'roedor', 'reptil', ...(this.base()?.parametros.especiesAceitas ?? []), ...this.especiesAceitas()]),
+  ]);
+  protected readonly avisosMarcados = computed(() => lerDias(this.rascunho()?.gerais.avisos ?? '') ?? []);
+  protected readonly diasDeAviso = computed(() =>
+    [...new Set([0, 1, 3, 5, 7, 10, 15, 30, ...(this.base()?.parametros.atrasoDiasAvisos ?? []), ...this.avisosMarcados()])].sort((a, b) => a - b),
+  );
+  protected readonly prazosDeCancelamento = computed(() => {
+    const gravado = this.base()?.parametros.atrasoDiasCancelamento;
+    const atual = inteiro(this.rascunho()?.gerais.cancelamento ?? '');
+    const todos = [30, 45, 60, 90, 120, 180, ...(gravado != null ? [gravado] : []), ...(atual != null ? [atual] : [])];
+    return [...new Set(todos)].sort((a, b) => a - b);
+  });
+
+  protected marcarEspecie(especie: string, marcada: boolean): void {
+    const resto = this.especiesAceitas().filter((e) => e !== especie);
+    this.mudarGeral('especies', (marcada ? [...resto, especie] : resto).join(', '));
+  }
+
+  protected marcarAviso(dias: number, marcado: boolean): void {
+    const resto = this.avisosMarcados().filter((d) => d !== dias);
+    this.mudarGeral('avisos', (marcado ? [...resto, dias] : resto).sort((a, b) => a - b).join(', '));
+  }
 
   /** As mudanças da revisão, agrupadas na ordem que o usuário espera ler. */
   protected readonly mudancasPorGrupo = computed(() => {
@@ -175,6 +211,11 @@ export class PlanosECoberturas implements OnInit {
 
   protected mensalidade(p: PlanoEmEdicao): number | null {
     return reaisParaCentavos(p.mensalidade);
+  }
+
+  /** Marcado como coberto, mas com zero usos no ano: na prática ninguém consegue usar. */
+  protected semUsos(c: Celula | null): boolean {
+    return !!c && inteiro(c.limite) === 0;
   }
 
   protected resumoDaCarencia(c: Celula): string {
@@ -280,7 +321,7 @@ export class PlanosECoberturas implements OnInit {
         const limite = inteiro(v.limite);
         const copart = reaisParaCentavos(v.copart.trim() ? v.copart : '0');
         if (carencia == null || limite == null || copart == null || (v.intervalo.trim() && (inteiro(v.intervalo) ?? 0) < 1)) {
-          this.erroDoPainel.set('Confira os números: carência e limite são inteiros, a coparticipação é em reais (por exemplo 25,00) e o intervalo, se preenchido, é de pelo menos 1 dia.');
+          this.erroDoPainel.set('Verifique os valores: carência e limite inteiros, coparticipação em reais, intervalo mínimo de 1 dia.');
           return;
         }
       }
@@ -289,7 +330,7 @@ export class PlanosECoberturas implements OnInit {
       const v = { ...p.valor, nome: p.valor.nome.trim() };
       const centavos = reaisParaCentavos(v.mensalidade);
       if (!v.nome) {
-        this.erroDoPainel.set('Dê um nome ao plano.');
+        this.erroDoPainel.set('Informe o nome do plano.');
         return;
       }
       if (centavos == null || centavos <= 0) {
@@ -321,7 +362,7 @@ export class PlanosECoberturas implements OnInit {
       const v = { ...p.valor, nome: p.valor.nome.trim(), categoria: p.valor.categoria.trim().toLowerCase() || 'outros' };
       const centavos = reaisParaCentavos(v.preco.trim() ? v.preco : '0');
       if (!v.nome) {
-        this.erroDoPainel.set('Dê um nome ao procedimento.');
+        this.erroDoPainel.set('Informe o nome do procedimento.');
         return;
       }
       if (centavos == null) {
@@ -337,6 +378,10 @@ export class PlanosECoberturas implements OnInit {
         ...r,
         procedimentos: existe ? r.procedimentos.map((x) => (x.id === v.id ? v : x)) : [...r.procedimentos, v],
       });
+      if (!existe) {
+        // O novo entra no fim da lista: vai para a página dele.
+        this.pagProcedimentos.ir(Number.MAX_SAFE_INTEGER);
+      }
     }
     this.painel.set(null);
   }
@@ -393,7 +438,7 @@ export class PlanosECoberturas implements OnInit {
       this.vigencia.set(null);
       this.revisao.set(null);
       this.painel.set(null);
-      this.aviso.set('Rascunho descartado. Nada foi alterado.');
+      this.aviso.set('Rascunho descartado.');
     }
   }
 
@@ -452,7 +497,7 @@ export class PlanosECoberturas implements OnInit {
         this.revisao.set(null);
         this.vigencia.set(null);
         this.aviso.set(
-          `Pronto: ${feito.mudancas.length} ${feito.mudancas.length === 1 ? 'mudança aplicada' : 'mudanças aplicadas'}. Tudo ficou registrado na auditoria.`,
+          `${feito.mudancas.length} ${feito.mudancas.length === 1 ? 'mudança aplicada' : 'mudanças aplicadas'}.`,
         );
         this.carregar();
       },

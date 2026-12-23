@@ -1,0 +1,110 @@
+<div class="assinar">
+  <header>
+    <img src="logo.webp" alt="Vittalis Pet, plano de saúde" />
+    <span>Clínica Reino Animal</span>
+  </header>
+
+  @switch (passo()) {
+    @case ('carregando') {
+      <p class="leve" role="status">Abrindo seu contrato…</p>
+    }
+
+    @case ('encerrado') {
+      <section class="card">
+        <h1>Link indisponível</h1>
+        <p>{{ motivo() }}</p>
+      </section>
+    }
+
+    @case ('cpf') {
+      <form class="card" (submit)="continuar($event)" novalidate>
+        <h1>Olá, {{ capa()?.primeiroNome }}!</h1>
+        @if (capa()?.situacao === 'ASSINADA') {
+          <p>O contrato {{ capa()?.numero }} já foi assinado. Confirme seu CPF para baixar a cópia.</p>
+        } @else {
+          <p>Seu contrato {{ capa()?.numero }} está disponível. Confirme seu CPF para abrir.</p>
+        }
+        <div class="field">
+          <label for="cpf">CPF</label>
+          <input
+            id="cpf"
+            class="inp"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="000.000.000-00"
+            [value]="cpf()"
+            (input)="digitarCpf($event)"
+          />
+        </div>
+        <app-aviso tipo="erro" [texto]="erro()" />
+        <button type="submit" class="btn btn-primary btn-block" [disabled]="ocupado()">
+          {{ ocupado() ? 'Abrindo…' : capa()?.situacao === 'ASSINADA' ? 'Baixar minha cópia' : 'Ver o contrato' }}
+        </button>
+      </form>
+    }
+
+    @case ('ler') {
+      @if (leitura(); as l) {
+        <section class="resumo">
+          <h1>Leia e assine</h1>
+          <p>{{ l.nome }} · contrato {{ l.numero }}</p>
+          <p class="valor">Plano {{ l.plano }}: <b>{{ l.mensalidadeCentavos | reais }}</b> por mês</p>
+        </section>
+
+        <div class="paginas">
+          @for (pagina of l.paginas; track $index) {
+            <img [src]="'data:image/png;base64,' + pagina" [alt]="'Contrato, página ' + ($index + 1)" />
+          }
+        </div>
+
+        <section class="card">
+          <label class="aceite">
+            <input type="checkbox" [checked]="aceito()" (change)="aceito.set($any($event.target).checked)" />
+            <span>{{ l.textoDoAceite }}</span>
+          </label>
+
+          <div class="rubrica">
+            <div class="linha">
+              <b id="rotulo-quadro">Assine no quadro abaixo</b>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="limpar()" [disabled]="!desenhou()">Limpar</button>
+            </div>
+            <canvas
+              #quadro
+              width="600"
+              height="220"
+              aria-labelledby="rotulo-quadro"
+              (pointerdown)="comecar($event)"
+              (pointermove)="riscar($event)"
+              (pointerup)="parar()"
+              (pointercancel)="parar()"
+            ></canvas>
+          </div>
+
+          <app-aviso tipo="erro" [texto]="erro()" />
+          <button type="button" class="btn btn-primary btn-block" [disabled]="!aceito() || !desenhou() || ocupado()" (click)="assinar()">
+            {{ ocupado() ? 'Assinando…' : 'Assinar contrato' }}
+          </button>
+          @if (!aceito() || !desenhou()) {
+            <p class="leve">Marque o aceite e assine no quadro.</p>
+          }
+        </section>
+      }
+    }
+
+    @case ('assinado') {
+      @if (comprovante(); as c) {
+        <section class="card feito">
+          <span class="marca-ok" aria-hidden="true">✓</span>
+          <h1>Contrato assinado</h1>
+          <p>Contrato {{ c.numero }}, assinado em {{ c.assinadoEm | date: "dd/MM/yyyy 'às' HH:mm" }}.</p>
+          <p class="leve">Comprovante {{ c.codigo }}</p>
+          <p>A clínica enviará as instruções de pagamento por WhatsApp.</p>
+          <app-aviso tipo="erro" [texto]="erro()" />
+          <button type="button" class="btn btn-ghost btn-block" [disabled]="ocupado()" (click)="baixarCopia()">Baixar minha cópia (PDF)</button>
+        </section>
+      }
+    }
+  }
+
+  <footer>Seus dados são usados somente para o contrato.</footer>
+</div>

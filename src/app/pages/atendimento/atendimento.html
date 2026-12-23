@@ -1,7 +1,7 @@
 ﻿<header class="ph">
   <div>
     <h1>Atendimento</h1>
-    <p>Registro de chegada, conferência e autorização de procedimentos para clientes cadastrados.</p>
+    <p>Chegada, autorização e conclusão de procedimentos.</p>
   </div>
   @if (ficha() && etapa() === 4 && encerrado()) {
     <button type="button" class="btn btn-ghost" (click)="trocar()">Atender outro animal</button>
@@ -11,23 +11,37 @@
 <app-passos [itens]="passos" [atual]="etapa()" rotulo="Etapas do atendimento" />
 
 <div class="stack">
-  @if (erro(); as mensagem) {
-    <p class="alert" role="alert">{{ mensagem }}</p>
-  }
-  @if (aviso(); as mensagem) {
-    <p class="alert ok" role="status">{{ mensagem }}</p>
-  }
+  <app-aviso tipo="erro" [texto]="erro()" />
+  <app-aviso tipo="ok" [texto]="aviso()" />
+  <app-aviso
+    tipo="info"
+    [titulo]="retomadoDoRascunho() ? 'Atendimento retomado' : null"
+    [texto]="
+      retomado()
+        ? ficha()?.animal?.nome + ' possui um atendimento em andamento. Conclua ou cancele os procedimentos.'
+        : retomadoDoRascunho()
+          ? 'Continuamos de onde você parou.'
+          : null
+    "
+  >
+    @if (retomadoDoRascunho()) {
+      <button type="button" class="btn btn-ghost btn-sm" (click)="comecarDoZero()">Começar do zero</button>
+    }
+  </app-aviso>
 
   @if (!ficha()) {
     <!-- ============ 1. Chegada ============ -->
     <section class="card stack" aria-label="Identificação do cliente">
       <div>
         <h2>Identificação do cliente</h2>
-        <p class="sub">Localize o cliente por nome, CPF, telefone ou microchip.</p>
+        
       </div>
-      <div class="field" style="max-width: 560px">
+      <div class="field">
         <label for="busca">Buscar cliente</label>
-        <input id="busca" class="inp" type="search" [formControl]="busca" placeholder="Ex.: Thor, Maria, 52998224725 ou microchip" autocomplete="off" />
+        <div class="busca-linha">
+          <input id="busca" class="inp" type="search" [formControl]="busca" placeholder="Nome, CPF, telefone ou microchip" autocomplete="off" />
+          <button type="button" class="btn btn-ghost btn-qr" aria-label="Ler carteirinha" title="Ler carteirinha" (click)="lendo.set(true)"><app-icone nome="qrcode" [tamanho]="24" /></button>
+        </div>
       </div>
 
       <div class="row between">
@@ -42,30 +56,36 @@
           <div class="lista-linhas" [class.carregando]="buscando()">
             @for (t of lista; track t.id) {
               @for (a of t.animais; track a.id) {
-                <div class="linha">
+                <div class="linha" [class.inativa]="!a.ativo">
                   <span class="pet-av" aria-hidden="true">{{ a.nome.charAt(0).toUpperCase() }}</span>
                   <div class="corpo">
-                    <b>{{ a.nome }} <span class="muted" style="font-weight: 600">· {{ t.nome }}</span></b>
-                    <small>{{ rotuloEspecie(a.especie) }}{{ a.raca ? ' · ' + a.raca : '' }} · {{ telefone(t.telefone) }}</small>
+                    <b>{{ a.nome }}</b><span class="raca">{{ rotuloEspecie(a.especie) }}{{ a.raca ? ' · ' + a.raca : '' }}</span>
+                    <small>{{ t.nome }} · {{ telefone(t.telefone) }}</small>
                   </div>
                   @if (a.ativo) {
-                    <button type="button" class="btn btn-primary btn-sm" [disabled]="carregando()" (click)="escolher(a.id)">Atendimento</button>
+                    <button
+                      type="button"
+                      class="btn btn-ghost btn-sm abrir"
+                      [attr.aria-label]="'Atendimento de ' + a.nome"
+                      [disabled]="carregando()"
+                      (click)="escolher(a.id)"
+                    >
+                      Atender
+                    </button>
                   } @else {
                     <span class="chip">Inativo</span>
                   }
                 </div>
               }
             }
-          </div>
-          @if (lista.length < total()) {
-            <div>
-              <button type="button" class="btn btn-ghost btn-sm" [disabled]="carregandoMais()" (click)="verMais()">
+            @if (lista.length < total()) {
+              <button type="button" class="btn btn-ghost btn-sm mais" [disabled]="carregandoMais()" (click)="verMais()">
                 {{ carregandoMais() ? 'Carregando…' : 'Ver mais' }}
               </button>
-            </div>
-          }
+            }
+          </div>
         } @else {
-          <p class="muted">Nenhum cliente encontrado. Confira os dados ou faça uma nova contratação.</p>
+          <p class="muted">Nenhum cliente encontrado.</p>
           <div>
             <a routerLink="/nova-contratacao" class="btn btn-ghost btn-sm">Nova contratação</a>
           </div>
@@ -83,7 +103,7 @@
         <div class="cols">
           <section class="card fcol" aria-label="Animal e contrato">
             <div class="idhead">
-              <span class="pet-av grande" aria-hidden="true">{{ f.animal.nome.charAt(0).toUpperCase() }}</span>
+              <app-foto-do-animal style="--lado: 76px" [animalId]="f.animal.id" [nome]="f.animal.nome" />
               <div>
                 <h2>{{ f.animal.nome }}</h2>
                 <span class="muted">
@@ -133,13 +153,15 @@
               <section class="card stack" aria-label="Situação do contrato">
                 <div class="row between">
                   <h2>Situação do contrato</h2>
-                  <span [class]="'chip ' + classeContrato(c.situacao)">{{ c.autoriza ? 'Autoriza' : 'Não autoriza' }}</span>
+                  <span class="chip" [class.ok]="c.autoriza" [class.bad]="!c.autoriza">{{ c.autoriza ? 'Autoriza' : 'Não autoriza' }}</span>
                 </div>
                 @if (!c.autoriza) {
-                  <p class="alert">
-                    O contrato está “{{ c.situacaoRotulo.toLowerCase() }}” e não autoriza procedimentos.
-                    <a [routerLink]="['/contratos', c.id]">Veja o contrato</a> para regularizar.
-                  </p>
+                  <div class="nota-situacao">
+                    <p>O contrato está <b>{{ c.situacaoRotulo.toLowerCase() }}</b> e não autoriza procedimentos.</p>
+                    <a class="link-acao destaque" [routerLink]="['/contratos', c.id]">
+                      Ver o contrato<app-icone nome="seta" [tamanho]="14" />
+                    </a>
+                  </div>
                 }
                 @if (carencias().length) {
                   <div>
@@ -159,7 +181,7 @@
                         </div>
                       }
                     </div>
-                    <p class="muted" style="margin-top: 12px; font-size: 14px">A linha vertical marca hoje: {{ diasDeContrato() }} dias de contrato.</p>
+                    <p class="muted" style="margin-top: 12px; font-size: 14px">Hoje: dia {{ diasDeContrato() }} do contrato.</p>
                   </div>
                 }
               </section>
@@ -172,7 +194,10 @@
                         {{ a.procedimentoNome }} · <span class="num">{{ a.data | date: 'dd/MM/yyyy' }}</span> ·
                         <b class="num">{{ a.coparticipacaoCentavos | reais }}</b>
                       </span>
-                      <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="quitar(a)">Registrar pagamento</button>
+                      <div class="row wrap" style="gap: 8px">
+                        <button type="button" class="btn btn-ghost btn-sm" (click)="cobrarPorPix(a)">Cobrar por Pix</button>
+                        <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="quitar(a)">Registrar pagamento</button>
+                      </div>
                     </div>
                   }
                 </section>
@@ -183,7 +208,7 @@
                   @for (a of pendentesSimplesVetAnteriores(); track a.id) {
                     <div class="row between wrap" style="gap: 10px">
                       <span>{{ a.procedimentoNome }} · <span class="num">{{ a.data | date: 'dd/MM/yyyy' }}</span></span>
-                      <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="cadastrei([a])">Cadastrei</button>
+                      <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="cadastrei([a])">Confirmar cadastro</button>
                     </div>
                   }
                 </section>
@@ -202,7 +227,7 @@
             } @else {
               <section class="card stack">
                 <p class="alert info">
-                  {{ f.animal.nome }} não tem contrato em andamento, então nada é coberto. Cobre o valor particular ou faça a contratação.
+                  {{ f.animal.nome }} não possui contrato em andamento. Cobre o valor particular ou contrate um plano.
                 </p>
                 <div>
                   <a routerLink="/nova-contratacao" [queryParams]="{ tutor: f.tutor.id }" class="btn btn-primary btn-sm">Contratar plano</a>
@@ -238,11 +263,11 @@
                 <button type="button" class="prow" role="checkbox" [attr.aria-checked]="marcado(p)" (click)="alternar(p)">
                   <span class="caixa"><app-icone nome="visto" [tamanho]="12" /></span>
                   <span class="nome">{{ p.nome }}<small>{{ p.categoria }}</small></span>
-                  <span [class]="'chip ' + classeEstado(p.estado)">{{ p.estadoRotulo }}</span>
+                  <span [class]="'chip ' + classeEstado(p.estado)">{{ rotuloDoProcedimento(p) }}</span>
                 </button>
               } @empty {
                 <p class="muted" style="padding: 16px">
-                  {{ filtroProcedimento().trim() ? 'Nenhum procedimento com esse nome.' : 'O plano ainda não tem procedimentos cadastrados. A gestão define a cobertura em Configurações.' }}
+                  {{ filtroProcedimento().trim() ? 'Nenhum procedimento com esse nome.' : 'Nenhuma cobertura cadastrada para este plano.' }}
                 </p>
               }
             </div>
@@ -263,13 +288,13 @@
               <div>
                 @if (n === 0) {
                   <h3>Nenhum procedimento selecionado</h3>
-                  <p>Marque um ou mais procedimentos ao lado.</p>
+                  <p>Selecione os procedimentos.</p>
                 } @else if (!autoriza()) {
                   <h3>Não autorizado: contrato {{ f.contrato?.situacaoRotulo?.toLowerCase() ?? 'inexistente' }}</h3>
-                  <p>O contrato precisa estar ativo ou em atraso para autorizar procedimentos.</p>
+                  <p>Exige contrato ativo ou em atraso.</p>
                 } @else if (foraDoPlano() > 0) {
                   <h3>{{ foraDoPlano() === n ? 'Não autorizado' : foraDoPlano() + ' de ' + n + ' não autorizados' }}</h3>
-                  <p>Desmarque os itens que o plano não libera hoje ou peça exceção quando for carência.</p>
+                  <p>Desmarque os itens não liberados ou solicite exceção de carência.</p>
                 } @else {
                   <h3>{{ totalAPagar() ? 'Autorizado com coparticipação' : 'Autorizado' }}</h3>
                   <p>
@@ -288,18 +313,26 @@
                     <div class="corpo">
                       <div class="row between" style="gap: 10px">
                         <b>{{ p.nome }}</b>
-                        <span [class]="'chip ' + classeEstado(p.estado)">{{ p.estadoRotulo }}</span>
+                        <span [class]="'chip ' + classeEstado(p.estado)">{{ rotuloDoProcedimento(p) }}</span>
                       </div>
                       <small>
                         @switch (p.estado) {
                           @case ('EM_CARENCIA') {
                             Libera em <span class="num">{{ p.liberacaoEm | date: 'dd/MM/yyyy' }}</span>
                           }
+                          @case ('INTERVALO_MINIMO') {
+                            Intervalo mínimo de {{ p.intervaloMinimoDias }} dias · libera em
+                            <span class="num">{{ p.proximoUsoEm | date: 'dd/MM/yyyy' }}</span>
+                          }
                           @case ('NAO_COBERTO') {
                             Fora do plano · valor particular <span class="num">{{ p.precoParticularCentavos | reais }}</span>
                           }
                           @case ('LIMITE_ESGOTADO') {
-                            <span class="num">{{ p.usosNoPeriodo }} de {{ p.limiteAnual }}</span> usos no ano · particular
+                            @if (p.limiteAnual === 0) {
+                              Fora do plano · valor particular
+                            } @else {
+                              <span class="num">{{ p.usosNoPeriodo }} de {{ p.limiteAnual }}</span> usos no ano · particular
+                            }
                             <span class="num">{{ p.precoParticularCentavos | reais }}</span>
                           }
                           @case ('CONTRATO_INATIVO') {
@@ -334,11 +367,6 @@
 
       @case (4) {
         <!-- ============ 4. Atendimento ============ -->
-        @if (retomado()) {
-          <p class="alert info" role="status">
-            {{ f.animal.nome }} já tem um atendimento em andamento. Você voltou de onde parou: conclua ou cancele cada procedimento abaixo.
-          </p>
-        }
         <div class="cols">
           <section class="card fcol" aria-label="Atendimento">
             <div class="row between">
@@ -353,7 +381,7 @@
             </div>
 
             <div class="tl">
-              <div class="it feito">
+              <div class="it feito com-linha">
                 <span class="marco"></span>
                 <div class="texto">
                   <b>Chegada registrada</b>
@@ -364,9 +392,10 @@
                     {{ f.tutor.nome.split(' ')[0] }} e {{ f.animal.nome }}
                   </span>
                 </div>
+                <hr class="linha-it" />
               </div>
 
-              <div class="it feito">
+              <div class="it feito com-linha">
                 <span class="marco"></span>
                 <div class="texto">
                   <b>{{ doDia().length > 1 ? doDia().length + ' procedimentos autorizados' : 'Procedimento autorizado' }}</b>
@@ -379,32 +408,34 @@
                     }
                   </ul>
                 </div>
+                <hr class="linha-it" />
               </div>
 
-              <div class="it" [class.atual]="!encerrado() && f.abertos.length > 0" [class.feito]="!f.abertos.length">
+              <div class="it com-linha" [class.atual]="!encerrado() && f.abertos.length > 0" [class.feito]="!f.abertos.length">
                 <span class="marco"></span>
                 <div class="texto">
                   <b>{{ f.abertos.length ? 'Em atendimento' : 'Atendimento concluído' }}</b>
                   @if (f.abertos.length) {
-                    <div class="stack" style="gap: 10px; margin-top: 8px">
+                    <ul class="sublista larga">
                       @for (a of f.abertos; track a.id) {
-                        <div class="row between wrap" style="gap: 10px">
+                        <li>
                           <span>{{ a.procedimentoNome }}</span>
-                          <span class="row" style="gap: 8px">
-                            <button type="button" class="btn btn-primary btn-sm" (click)="abrirConclusao(a)">Concluir</button>
-                            <button type="button" class="btn btn-ghost btn-sm" (click)="abrirCancelamento(a)">Cancelar</button>
+                          <span class="acoes-it">
+                            <button type="button" class="link-acao destaque" (click)="abrirConclusao(a)">Concluir <app-icone nome="seta" [tamanho]="14" /></button>
+                            <button type="button" class="link-acao" (click)="abrirCancelamento(a)">Cancelar <app-icone nome="seta" [tamanho]="14" /></button>
                           </span>
-                        </div>
+                        </li>
                       }
-                    </div>
+                    </ul>
                   } @else {
-                    <span class="detalhe">Cada procedimento concluído já conta no limite anual do plano.</span>
+                    <span class="detalhe">Procedimentos concluídos contam no limite anual.</span>
                   }
                 </div>
+                <hr class="linha-it" />
               </div>
 
               @if (coparticipacaoDoDia() > 0) {
-                <div class="it" [class.atual]="!f.abertos.length && pendentesDeCopart().length > 0" [class.feito]="!f.abertos.length && !pendentesDeCopart().length">
+                <div class="it com-linha" [class.atual]="!f.abertos.length && pendentesDeCopart().length > 0" [class.feito]="!f.abertos.length && !pendentesDeCopart().length">
                   <span class="marco"></span>
                   <div class="texto">
                     <b>
@@ -412,56 +443,68 @@
                     </b>
                     <span class="detalhe">
                       {{ coparticipacaoDoDia() | reais }} de coparticipação
-                      {{ f.abertos.length ? '· o recebimento é informado ao concluir' : '' }}
+                      {{ f.abertos.length ? '· informe o pagamento ao concluir' : '' }}
                     </span>
-                    @for (a of pendentesDeCopart(); track a.id) {
-                      <div class="row" style="gap: 10px; margin-top: 8px">
-                        <span>{{ a.procedimentoNome }} · {{ a.coparticipacaoCentavos | reais }}</span>
-                        <button type="button" class="btn btn-ghost btn-sm" [disabled]="salvando()" (click)="quitar(a)">Registrar pagamento</button>
-                      </div>
+                    @if (pendentesDeCopart().length) {
+                      <ul class="sublista larga">
+                        @for (a of pendentesDeCopart(); track a.id) {
+                          <li>
+                            <span>{{ a.procedimentoNome }} · {{ a.coparticipacaoCentavos | reais }}</span>
+                            <span class="acoes-it">
+                              <button type="button" class="link-acao destaque" (click)="cobrarPorPix(a)">Cobrar por Pix <app-icone nome="seta" [tamanho]="14" /></button>
+                              <button type="button" class="link-acao" [disabled]="salvando()" (click)="quitar(a)">Registrar pagamento <app-icone nome="seta" [tamanho]="14" /></button>
+                            </span>
+                          </li>
+                        }
+                      </ul>
                     }
                   </div>
+                  <hr class="linha-it" />
                 </div>
               }
 
               @if (!f.abertos.length && concluidosHoje().length) {
-                <div class="it" [class.atual]="pendentesSimplesVet().length > 0" [class.feito]="!pendentesSimplesVet().length">
+                <div class="it com-linha" [class.atual]="pendentesSimplesVet().length > 0" [class.feito]="!pendentesSimplesVet().length">
                   <span class="marco"></span>
                   <div class="texto">
                     <b>{{ pendentesSimplesVet().length ? 'Cadastre este atendimento no SimplesVet' : 'Cadastrado no SimplesVet' }}</b>
                     @if (pendentesSimplesVet().length) {
-                      <span class="detalhe">Lance {{ pendentesSimplesVet().length > 1 ? 'os procedimentos' : 'o procedimento' }} no SimplesVet e confirme aqui.</span>
+                      <span class="detalhe">Lance {{ pendentesSimplesVet().length > 1 ? 'os procedimentos' : 'o procedimento' }} no SimplesVet e confirme.</span>
                       <ul class="sublista">
                         @for (a of pendentesSimplesVet(); track a.id) {
                           <li><span>{{ a.procedimentoNome }}</span></li>
                         }
                       </ul>
-                      <div class="row" style="margin-top: 8px">
-                        <button type="button" class="btn btn-primary btn-sm" [disabled]="salvando()" (click)="cadastrei(pendentesSimplesVet())">Cadastrei</button>
-                      </div>
                     } @else if (confirmadoNoSimplesVet(); as c) {
                       <span class="detalhe">Confirmado por {{ c.lancadoSimplesVetPor }} em {{ c.lancadoSimplesVetEm | date: "dd/MM/yyyy 'às' HH:mm" }}.</span>
                     }
                   </div>
+                  @if (pendentesSimplesVet().length) {
+                    <div class="acoes-it">
+                      <button type="button" class="link-acao destaque" [disabled]="salvando()" (click)="cadastrei(pendentesSimplesVet())">Confirmar cadastro <app-icone nome="seta" [tamanho]="14" /></button>
+                    </div>
+                  }
+                  <hr class="linha-it" />
                 </div>
               }
 
-              <div class="it" [class.feito]="encerrado() && !pendentesDeCopart().length && !pendentesSimplesVet().length">
+              <div class="it com-linha" [class.feito]="encerrado() && !pendentesDeCopart().length && !pendentesSimplesVet().length">
                 <span class="marco"></span>
                 <div class="texto">
                   <b>Atendimento encerrado</b>
-                  <span class="detalhe">{{ encerrado() ? 'Usos descontados do limite do plano' : 'Os usos serão descontados do limite do plano' }}</span>
+                  <span class="detalhe">{{ encerrado() ? 'Usos descontados do limite' : 'Usos serão descontados do limite' }}</span>
                 </div>
+                <hr class="linha-it" />
               </div>
             </div>
 
             @if (encerrado()) {
-              <div class="rodape-passo" style="justify-content: flex-start">
+              <div class="rodape-links">
                 <button type="button" class="btn btn-primary" (click)="trocar()">Novo atendimento</button>
                 <button type="button" class="btn btn-ghost" (click)="irParaProcedimentos()">Autorizar outro procedimento</button>
               </div>
             } @else {
-              <div class="rodape-passo" style="justify-content: flex-start">
+              <div class="rodape-links">
                 <button type="button" class="btn btn-ghost" (click)="irParaProcedimentos()">Autorizar mais procedimentos</button>
                 <button type="button" class="btn btn-ghost" (click)="trocar()"><app-icone nome="setaEsq" [tamanho]="16" />Voltar à lista</button>
               </div>
@@ -482,7 +525,7 @@
                 <div class="proc">
                   <div>
                     <b>{{ a.procedimentoNome }}</b>
-                    <small>Uso no ano: <span class="num">{{ a.usosNoPeriodo }} de {{ a.limiteAnual }}</span></small>
+                    <small>Usos no ano antes deste: <span class="num">{{ a.usosNoPeriodo }} de {{ a.limiteAnual }}</span></small>
                   </div>
                   <b class="num">{{ a.coparticipacaoCentavos ? (a.coparticipacaoCentavos | reais) : 'Coberto' }}</b>
                 </div>
@@ -497,6 +540,15 @@
       }
     }
 
+    @if (pix(); as a) {
+      <app-pix-coparticipacao
+        [atendimentoId]="a.id"
+        [descricao]="a.procedimentoNome + ' de ' + f.animal.nome"
+        (pago)="pixPago()"
+        (fechar)="pix.set(null)"
+      />
+    }
+
     @if (painel(); as p) {
       <div class="modal-fundo" (click)="fundoClicado($event)">
         <section class="modal card stack" role="dialog" aria-modal="true" aria-label="Confirmação">
@@ -504,66 +556,71 @@
 
           @switch (p.tipo) {
             @case ('concluir') {
-              <div>
+              <div class="modal-topo">
                 <h2>Concluir {{ p.atendimento?.procedimentoNome }}</h2>
-                <p class="muted" style="margin-top: 6px">Para {{ f.animal.nome }}. Confirme que o procedimento foi realizado.</p>
+                <p class="muted">Para {{ f.animal.nome }}. Confirme a realização do procedimento.</p>
               </div>
               @if ((p.atendimento?.coparticipacaoCentavos ?? 0) > 0) {
-                <p class="modal-destaque">
-                  Coparticipação de <b>{{ p.atendimento?.coparticipacaoCentavos | reais }}</b>
-                  <small>Ela é paga no dia do atendimento, antes de o cliente sair.</small>
-                </p>
-                <label class="opcao">
-                  <input type="radio" name="copart" [checked]="coparticipacao() === 'paga'" (change)="coparticipacao.set('paga')" />
-                  <span>O tutor pagou agora</span>
-                </label>
-                <label class="opcao">
-                  <input type="radio" name="copart" [checked]="coparticipacao() === 'pendente'" (change)="coparticipacao.set('pendente')" />
-                  <span>O tutor não pagou: o valor fica como cobrança pendente</span>
-                </label>
+                <div class="modal-valor">
+                  <span>Coparticipação de</span>
+                  <small>Cobrar antes da saída do cliente.</small>
+                  <b>{{ p.atendimento?.coparticipacaoCentavos | reais }}</b>
+                </div>
+                <div class="escolhas" role="radiogroup" aria-label="Como a coparticipação foi tratada">
+                  <label class="escolha">
+                    <input type="radio" name="copart" [checked]="coparticipacao() === 'paga'" (change)="coparticipacao.set('paga')" />
+                    <span><b>Pago no balcão</b><small>O valor já foi recebido.</small></span>
+                  </label>
+                  <label class="escolha">
+                    <input type="radio" name="copart" [checked]="coparticipacao() === 'pix'" (change)="coparticipacao.set('pix')" />
+                    <span><b>Cobrar por Pix</b><small>Envia o link ao tutor por WhatsApp.</small></span>
+                  </label>
+                  <label class="escolha">
+                    <input type="radio" name="copart" [checked]="coparticipacao() === 'pendente'" (change)="coparticipacao.set('pendente')" />
+                    <span><b>Deixar como pendente</b><small>Fica em aberto para receber depois.</small></span>
+                  </label>
+                </div>
                 @if (invalido()) {
-                  <small class="erro">Informe se a coparticipação foi paga.</small>
+                  <small class="erro">Selecione uma opção.</small>
                 }
               } @else {
-                <p class="muted">Este procedimento não tem coparticipação. Ao concluir, o uso passa a contar no limite anual.</p>
+                <p class="muted">Sem coparticipação. O uso conta no limite anual.</p>
               }
             }
             @case ('cancelar') {
-              <div>
+              <div class="modal-topo">
                 <h2>Cancelar {{ p.atendimento?.procedimentoNome }}</h2>
-                <p class="muted" style="margin-top: 6px">Um atendimento cancelado não conta no limite anual.</p>
+                <p class="muted">Cancelados não contam no limite anual.</p>
               </div>
               <div class="field">
                 <label for="motivo">Motivo</label>
-                <textarea id="motivo" class="inp" style="min-height: 90px" [formControl]="motivo" maxlength="240" placeholder="Ex.: o tutor desistiu do procedimento"></textarea>
+                <textarea id="motivo" class="inp" style="min-height: 90px" [formControl]="motivo" maxlength="240" placeholder="Ex.: desistência do tutor"></textarea>
                 @if (invalido()) {
                   <small class="erro">Informe o motivo.</small>
                 }
               </div>
             }
             @case ('excecao') {
-              <div>
-                <h2>Pedir exceção de carência: {{ p.procedimento?.nome }}</h2>
-                <p class="muted" style="margin-top: 6px">
-                  A gestão analisa e decide. A exceção vale só para este animal, este procedimento e este dia, e só supera a carência.
-                </p>
+              <div class="modal-topo">
+                <h2>Exceção de carência: {{ p.procedimento?.nome }}</h2>
+                <p class="muted">Sujeita à aprovação da gestão. Válida para este animal, procedimento e dia.</p>
               </div>
               <div class="field">
                 <label for="dia">Para o dia</label>
-                <input id="dia" class="inp" type="date" style="max-width: 220px" [formControl]="dia" [min]="hoje" />
+                <app-campo-data inputId="dia" style="max-width: 220px" [formControl]="dia" [min]="hoje" />
               </div>
               <div class="field">
                 <label for="justificativa">Justificativa</label>
                 <textarea id="justificativa" class="inp" style="min-height: 110px" [formControl]="justificativa" maxlength="500"></textarea>
                 @if (invalido()) {
-                  <small class="erro">Explique o motivo, com pelo menos 10 caracteres.</small>
+                  <small class="erro">Informe o motivo (mínimo de 10 caracteres).</small>
                 }
               </div>
             }
           }
 
-          <div class="row" style="justify-content: flex-end">
-            <button type="button" class="btn btn-ghost" (click)="fechar()">Voltar</button>
+          <div class="modal-rodape">
+            <button type="button" class="link-acao" (click)="fechar()">Voltar</button>
             <button type="button" [class]="p.tipo === 'cancelar' ? 'btn btn-danger' : 'btn btn-primary'" [disabled]="salvando()" (click)="confirmar()">
               {{ salvando() ? 'Salvando…' : p.tipo === 'concluir' ? 'Concluir atendimento' : p.tipo === 'cancelar' ? 'Cancelar atendimento' : 'Solicitar exceção' }}
             </button>
@@ -573,3 +630,8 @@
     }
   }
 </div>
+
+<!-- Fora dos cartões: a janela cobre a tela toda, e um cartão animado a prenderia dentro dele. -->
+@if (lendo()) {
+  <app-leitor-de-carteirinha (lido)="leu($event)" (fechar)="lendo.set(false)" />
+}

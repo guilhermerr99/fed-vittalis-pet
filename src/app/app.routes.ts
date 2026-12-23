@@ -2,8 +2,8 @@ import { Routes } from '@angular/router';
 import { autenticadoGuard, perfilGuard, visitanteGuard } from './core/auth/guards';
 
 /**
- * Áreas por perfil: veterinário (atendimento) e gestão (painel, usuários, auditoria e configurações). O portal do
- * tutor ainda não existe nesta versão.
+ * Áreas por perfil: veterinário (atendimento) e gestão (painel, usuários, auditoria e configurações). A área do
+ * cliente (tutor) fica em /cliente, com entrada própria.
  */
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'entrar' },
@@ -12,6 +12,20 @@ export const routes: Routes = [
     title: 'Entrar · Vittalis Pet',
     canActivate: [visitanteGuard],
     loadComponent: () => import('./pages/login/login').then((m) => m.Login),
+  },
+  {
+    path: 'esqueci-senha',
+    title: 'Esqueci a senha · Vittalis Pet',
+    canActivate: [visitanteGuard],
+    data: { modo: 'pedir' },
+    loadComponent: () => import('./pages/recuperar-senha/recuperar-senha').then((m) => m.RecuperarSenha),
+  },
+  {
+    // Sem guarda de visitante: quem abre o link do e-mail pode estar com outra sessão aberta, e a troca encerra todas.
+    path: 'redefinir-senha',
+    title: 'Nova senha · Vittalis Pet',
+    data: { modo: 'redefinir' },
+    loadComponent: () => import('./pages/recuperar-senha/recuperar-senha').then((m) => m.RecuperarSenha),
   },
   {
     path: 'senha',
@@ -24,6 +38,12 @@ export const routes: Routes = [
     title: 'Atendimento · Vittalis Pet',
     canActivate: [perfilGuard('VETERINARIO', 'GESTAO')],
     loadComponent: () => import('./pages/atendimento/atendimento').then((m) => m.TelaDeAtendimento),
+  },
+  {
+    path: 'historico',
+    title: 'Histórico · Vittalis Pet',
+    canActivate: [perfilGuard('VETERINARIO', 'GESTAO')],
+    loadComponent: () => import('./pages/historico/historico').then((m) => m.Historico),
   },
   {
     path: 'excecoes',
@@ -116,6 +136,20 @@ export const routes: Routes = [
         loadComponent: () => import('./pages/configuracoes/contrato-modelo').then((m) => m.ModeloDoContratoPagina),
       },
     ],
+  },
+  {
+    // Pagina do tutor, sem login e sem o menu do sistema.
+    path: 'assinar/:codigo',
+    title: 'Assinar contrato · Vittalis Pet',
+    data: { publica: true },
+    loadComponent: () => import('./pages/assinar/assinar').then((m) => m.Assinar),
+  },
+  {
+    // Área do cliente: o tutor entra com o CPF e um código no WhatsApp, sem o menu do sistema.
+    path: 'cliente',
+    title: 'Área do cliente · Vittalis Pet',
+    data: { publica: true },
+    loadComponent: () => import('./pages/cliente/cliente').then((m) => m.Cliente),
   },
   { path: '**', redirectTo: 'entrar' },
 ];

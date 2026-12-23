@@ -31,7 +31,7 @@ describe('Configurações', () => {
     const el = f.nativeElement as HTMLElement;
     expect(el.querySelector('h1')?.textContent).toContain('Importar cobertura');
     expect(el.textContent).toContain('Baixar modelo');
-    const previa = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Ver o que mudaria')) as HTMLButtonElement;
+    const previa = Array.from(el.querySelectorAll('button')).find((b) => b.textContent?.includes('Pré-visualizar')) as HTMLButtonElement;
     expect(previa.disabled).toBe(true);
     expect(el.querySelector('a[href="/configuracoes/planos"]')).not.toBeNull();
     ctrl.expectNone('/api/cobertura/importacao/previa');
