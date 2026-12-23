@@ -23,7 +23,7 @@
     "@tiptap/extension-text-align": "^3.35.0",
     "@tiptap/extension-text-style": "^3.35.0",
     "@tiptap/pm": "^3.35.0",
-    "@tiptap/starter-kit": "^3.35.0",
+    "@tiptap/starter-kit": "^3.35.3",
     "jsqr": "^1.4.0",
     "qrcode-generator": "^2.0.4",
     "rxjs": "~7.8.0",
